@@ -195,7 +195,7 @@ header h1 span{background:var(--primary);color:#fff;font-size:10px;padding:2px 8
     </div>
     <div class="header-actions">
       <span class="user-chip">👤 <span id="headerUser">-</span></span>
-      <button class="btn-refresh" onclick="refreshConfig()" title="Muat ulang config dari database">🔄</button>
+      <button class="btn-refresh" onclick="refreshConfig()" title="Muat ulang config dari database + reload halaman">🔄</button>
       <button class="btn-logout" onclick="doLogout()">Logout</button>
     </div>
   </header>
@@ -262,29 +262,38 @@ header h1 span{background:var(--primary);color:#fff;font-size:10px;padding:2px 8
 
 <script>
 // ══════════════════════════════════════════════════════════════════
-// ✏️  EDIT ARRAY INI UNTUK MENAMBAH/MENGURANGI SISTEM
+// 🎯 FALLBACK SYSTEMS — dipakai jika database (id_x=20) belum ada
+//    Setelah database di-seed, daftar ini akan DIGANTI otomatis.
+//    Untuk menambah sistem baru secara PERMANEN via kode, tambahkan di sini.
 // ══════════════════════════════════════════════════════════════════
-const SYSTEMS = [
-  { key: 'general',    id_x: 9,  label: 'General Tools',    icon: '🛠️', color: '#805ad5' },
-  { key: 'softskills', id_x: 10, label: 'Soft Skills',      icon: '🧠', color: '#e53e3e' },
-  { key: 'appgen',     id_x: 11, label: 'Web App Gen',      icon: '🌐', color: '#10b981' },
-  { key: 'design',     id_x: 12, label: 'Design Style',     icon: '🎨', color: '#8b5cf6' },
-  { key: 'webgen',     id_x: 13, label: 'Web Multi-Page',   icon: '🎯', color: '#6366f1' },
-  { key: 'blog',       id_x: 14, label: 'Blog Article',     icon: '📝', color: '#ec4899' },
-  { key: 'psikologi', id_x: 15, label: 'Blog Psikologi', icon: '🧠', color: '#0ea5e9' },
+const FALLBACK_SYSTEMS = [
+  { key: 'general',        id_x: 9,  label: 'General Tools',      icon: '🛠️', color: '#805ad5' },
+  { key: 'softskills',     id_x: 10, label: 'Soft Skills',        icon: '🧠', color: '#e53e3e' },
+  { key: 'appgen',         id_x: 11, label: 'Web App Gen',        icon: '🌐', color: '#10b981' },
+  { key: 'design',         id_x: 12, label: 'Design Style',       icon: '🎨', color: '#8b5cf6' },
+  { key: 'webgen',         id_x: 13, label: 'Web Multi-Page',     icon: '🎯', color: '#6366f1' },
+  { key: 'blog',           id_x: 14, label: 'Blog Article',       icon: '📝', color: '#ec4899' },
+  { key: 'psikologi',      id_x: 15, label: 'Blog Psikologi',     icon: '🧠', color: '#0ea5e9' },
   { key: 'psikologi-anim', id_x: 16, label: 'Psikologi (Animated)', icon: '✨', color: '#d946ef' },
-  { key: 'khotbah', id_x: 17, label: 'Khotbah & Renungan', icon: '🕊️', color: '#c026d3' },
-  { key: 'liturgi', id_x: 18, label: 'Liturgi 3 Bacaan', icon: '📖', color: '#0ea5e9' }
+  { key: 'khotbah',        id_x: 17, label: 'Khotbah & Renungan', icon: '🕊️', color: '#c026d3' },
+  { key: 'liturgi',        id_x: 18, label: 'Liturgi 3 Bacaan',   icon: '📖', color: '#0ea5e9' },
+  { key: 'aida',           id_x: 19, label: 'Khotbah AIDA',       icon: '🎯', color: '#e11d48' }
 ];
+
 // ══════════════════════════════════════════════════════════════════
+// 🎯 VARIABEL SYSTEMS — dimuat dari database dulu, fallback ke statis
+// ══════════════════════════════════════════════════════════════════
+let SYSTEMS = [...FALLBACK_SYSTEMS];
 
 const API_URL = 'https://mysupplier.my.id/api/contacts_filter_dinamis6';
 const TABLE = 'ai_prompt_unified';
 const USERS_TABLE = 'users';
 const KONTROL_TABLE = 'kontrol_admin';
+const SYSTEMS_REGISTRY_ID = 20; // ← row kontrol_admin untuk registry SYSTEMS
 const SECRET = 'admin';
 const STORAGE_KEY = 'ai_tools_user_unified';
-const CACHE_TTL_MS = 5 * 60 * 1000; // 5 menit
+const CACHE_TTL_MS = 5 * 60 * 1000;      // 5 menit cache config kategori
+const SYSTEMS_CACHE_TTL_MS = 2 * 60 * 1000; // 2 menit cache systems registry
 
 let activeSystem = null;
 let CATEGORIES = {};
@@ -299,6 +308,52 @@ let currentActiveGroup = 'Semua';
 
 function getHeaders(table){ return { 'Content-Type': 'application/json', 'X-Custom-Auth': SECRET, 'X-Table-Name': table, 'X-Role': 'admin' }; }
 
+// ══════════════════════════════════════════════════════════════════
+// 🔄 LOAD SYSTEMS — dari database registry (id_x=20)
+// ══════════════════════════════════════════════════════════════════
+async function loadSystems(){
+  const cacheKey = 'ai_tools_systems_cache';
+
+  // 1. Cek cache dulu
+  try {
+    const cached = localStorage.getItem(cacheKey);
+    if (cached) {
+      const { data, ts } = JSON.parse(cached);
+      if (Date.now() - ts < SYSTEMS_CACHE_TTL_MS && Array.isArray(data) && data.length > 0) {
+        SYSTEMS = data;
+        console.log('[Systems] Loaded from cache:', SYSTEMS.length, 'sistem');
+        return;
+      }
+    }
+  } catch(e) { console.warn('[Systems] Cache parse error:', e.message); }
+
+  // 2. Fetch dari database
+  try {
+    const r = await fetch(`${API_URL}?table=${KONTROL_TABLE}&id_x_eq=${SYSTEMS_REGISTRY_ID}`, {
+      headers: getHeaders(KONTROL_TABLE)
+    });
+    const res = await r.json();
+    if (res.success && res.data && res.data.length > 0 && res.data[0].x_01) {
+      const cfg = JSON.parse(res.data[0].x_01);
+      if (Array.isArray(cfg.systems) && cfg.systems.length > 0) {
+        SYSTEMS = cfg.systems;
+        localStorage.setItem(cacheKey, JSON.stringify({ data: SYSTEMS, ts: Date.now() }));
+        console.log('[Systems] Loaded from database:', SYSTEMS.length, 'sistem');
+        return;
+      }
+    }
+    console.warn('[Systems] Registry id_x=' + SYSTEMS_REGISTRY_ID + ' kosong, pakai fallback.');
+  } catch(e) {
+    console.warn('[Systems] Gagal fetch registry:', e.message, '— pakai fallback.');
+  }
+
+  // 3. Fallback ke statis
+  SYSTEMS = [...FALLBACK_SYSTEMS];
+}
+
+// ══════════════════════════════════════════════════════════════════
+// 🔄 LOAD CONFIG KATEGORI per sistem (id_x sistem)
+// ══════════════════════════════════════════════════════════════════
 async function loadSystemConfig(id_x){
   const cacheKey = `ai_tools_config_cache_${id_x}`;
   try {
@@ -398,7 +453,9 @@ function adjustColor(hex, percent) {
   return "#" + (0x1000000 + (R<255?R<1?0:R:255)*0x10000 + (G<255?G<1?0:G:255)*0x100 + (B<255?B<1?0:B:255)).toString(16).slice(1);
 }
 
-// ═══════════════ REFRESH CONFIG ═══════════════
+// ══════════════════════════════════════════════════════════════════
+// 🔄 REFRESH CONFIG — Hard Reload (hapus semua cache + reload page)
+// ══════════════════════════════════════════════════════════════════
 async function refreshConfig(){
   if (!activeSystem) {
     showToast('⚠️ Tidak ada sistem aktif', 'info');
@@ -406,13 +463,20 @@ async function refreshConfig(){
   }
   const btn = document.querySelector('.btn-refresh');
   if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
+
   try {
-    localStorage.removeItem(`ai_tools_config_cache_${activeSystem.id_x}`);
-    await switchSystem(activeSystem.key);
-    showToast(`✅ Config "${activeSystem.label}" dimuat ulang dari database`, 'success');
+    // 1) Hapus SEMUA cache config (semua sistem) + registry cache
+    const removed = clearAllConfigCache();
+    localStorage.removeItem('ai_tools_systems_cache');
+
+    // 2) Hard reload dengan cache-bust query
+    const hash = window.location.hash || '';
+    const url = new URL(window.location.href);
+    url.searchParams.set('_t', Date.now());       // paksa browser fetch HTML baru
+    url.hash = hash.replace('#', '');
+    window.location.replace(url.toString());
   } catch(e) {
     showToast('❌ Gagal refresh: ' + e.message, 'error');
-  } finally {
     if (btn) { btn.disabled = false; btn.textContent = '🔄'; }
   }
 }
@@ -437,6 +501,7 @@ function doLogout(){
   if(!confirm('Yakin ingin logout?')) return;
   clearUserStorage();
   clearAllConfigCache();
+  localStorage.removeItem('ai_tools_systems_cache');
   currentUser = null; isAdmin = false;
   document.getElementById('loginOverlay').classList.add('active');
   document.getElementById('mainContent').classList.remove('visible');
@@ -757,7 +822,13 @@ function showToast(msg, type = 'info'){
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+  // 1) Muat SYSTEMS dulu (dari database registry atau fallback)
+  await loadSystems();
+
+  // 2) Cek auto-login
   if(!checkAutoLogin()){ document.getElementById('loginOverlay').classList.add('active'); }
+
+  // 3) Event listeners
   document.getElementById('categoryModal').addEventListener('click', e => { if(e.target.id === 'categoryModal') closeCategoryModal(); });
   document.getElementById('historyModal').addEventListener('click', e => { if(e.target.id === 'historyModal') closeHistory(); });
   document.getElementById('editPromptModal').addEventListener('click', e => { if(e.target.id === 'editPromptModal') closeEditModal(); });
