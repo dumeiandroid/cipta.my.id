@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Seeder Sistem — Kerangka Khotbah (Homiletika)</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',Tahoma,sans-serif;background:#f0f4f8;min-height:100vh;padding:20px;color:#2d3748}
+.container{max-width:800px;margin:0 auto}
+.card{background:#fff;border-radius:16px;padding:24px;box-shadow:0 4px 12px rgba(0,0,0,.08);margin-bottom:16px}
+h1{font-size:22px;margin-bottom:4px;color:#1a2332}
+.subtitle{color:#718096;font-size:13px;margin-bottom:20px}
+h2{font-size:16px;margin-bottom:12px;color:#2d3748}
+input,textarea{padding:10px 14px;border:2px solid #e2e8f0;border-radius:10px;font-size:14px;width:100%;font-family:inherit}
+input:focus,textarea:focus{outline:none;border-color:#e53e3e}
+.btn{padding:10px 20px;border:none;border-radius:10px;font-weight:700;font-size:14px;cursor:pointer;font-family:inherit;transition:.15s}
+.btn:hover:not(:disabled){transform:translateY(-1px)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-primary{background:#e53e3e;color:#fff}
+.btn-success{background:#48bb78;color:#fff}
+.btn-danger{background:#fc8181;color:#fff}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+label{font-weight:600;font-size:13px;color:#4a5568;display:block;margin-bottom:4px}
+.form-group{margin-bottom:12px}
+.status{white-space:pre-wrap;padding:12px 16px;border-radius:10px;font-size:13px;font-weight:600;margin-top:12px;display:none;line-height:1.5}
+.status.show{display:block}
+.status.ok{background:#f0fff4;color:#22543d;border-left:4px solid #48bb78}
+.status.err{background:#fff5f5;color:#c53030;border-left:4px solid #fc8181}
+.status.info{background:#ebf8ff;color:#2c5282;border-left:4px solid #4299e1}
+.info-box{background:#f7fafc;padding:14px 16px;border-radius:10px;font-size:12px;line-height:1.7;color:#4a5568;border-left:4px solid #e53e3e;margin-bottom:16px}
+.code{background:#edf2f7;padding:2px 8px;border-radius:4px;font-family:monospace;font-size:11px}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="card">
+    <h1>🌱 Seeder Kerangka Khotbah (Homiletika)</h1>
+    <p class="subtitle">Seed default config ke tabel <code class="code">kontrol_admin</code> baris <code class="code">id_x = 20</code></p>
+    <div class="info-box">
+      <strong>⚙️ File ini hanya dijalankan SEKALI.</strong><br>
+      Menggunakan API: <code>mysupplier.my.id</code><br>
+      <strong>2 Kategori: Kerangka Khotbah (1 Nats) dan Kerangka Khotbah Liturgi (3 Bacaan), masing-masing 11 jenis khotbah.</strong><br>⚠️ id_x=20 juga dipakai index.html sebagai registry SYSTEMS. Seeder ini mempertahankan daftar <code>systems</code> bila sudah ada.
+    </div>
+
+    <h2>🔐 Login Admin</h2>
+    <div class="form-group"><label>Username</label><input type="text" id="u" placeholder="admin"></div>
+    <div class="form-group"><label>Password</label><input type="password" id="p" placeholder="password"></div>
+    <div class="row">
+      <button class="btn btn-primary" id="btnCheck" onclick="checkCurrent()">🔍 Cek Config</button>
+      <button class="btn btn-success" id="btnSeed" onclick="doSeed()" disabled>🌱 Seed ke id_x=20</button>
+      <button class="btn btn-danger" id="btnDelete" onclick="doDelete()" disabled>🗑️ Hapus Row id_x=20</button>
+    </div>
+    <div class="status" id="statusDiv"></div>
+  </div>
+</div>
+
+<script>
+const API_URL = 'https://mysupplier.my.id/api/contacts_filter_dinamis6';
+const USERS_TABLE = 'admins';
+const KONTROL_TABLE = 'kontrol_admin';
+const KONTROL_ID = 20; 
+const SECRET = 'admin';
+
+const DEFAULT_CONFIG = {
+ "categories": {
+  "kerangka_nats": {
+   "group": "Kerangka Khotbah",
+   "aktif": true,
+   "theme": {
+    "icon": "📜",
+    "color": "#805ad5"
+   },
+   "info": {
+    "desc": "Kerangka khotbah Tanya-Jawab dari satu nats/tema, dengan 11 jenis khotbah yang strukturnya berbeda.",
+    "history": "Format catatan mimbar Tanya-Jawab dengan struktur I. Pendahuluan – II. Isi – III. Aplikasi – IV. Penutup.",
+    "author": "Sistem Homiletika",
+    "use_for": "Pengkhotbah, pendeta, pelayan firman, penyusun renungan."
+   },
+   "ui": {
+    "label": "Kerangka Khotbah (Nats Alkitab)",
+    "placeholder": "- Jenis Khotbah (angka 1-11: 1 Ekspositori, 2 Topikal, 3 Naratif, 4 Tekstual, 5 Renungan Harian, 6 Renungan Keluarga, 7 Pemuda, 8 Perayaan, 9 Penghiburan, 10 Pernikahan, 11 Rumah Baru): \n- Nats Alkitab: \n- Tema / Judul Khotbah: \n- Bahan / Naskah Mentah (opsional): "
+   },
+   "prompt": {
+    "role": "Asisten Homiletika",
+    "outputName": "KERANGKA KHOTBAH",
+    "pickLabel": "jenis khotbah",
+    "extraRules": "",
+    "formatRules": []
+   },
+   "modules": [
+    {
+     "key": "kerangka_qa",
+     "enabled": true
+    }
+   ],
+   "menu": [
+    {
+     "label": "Generate Kerangka Khotbah",
+     "desc": "Buat kerangka I. Pendahuluan – II. Isi – III. Aplikasi – IV. Penutup sesuai jenis khotbah (1–11).",
+     "prompt_override": "Bertindaklah sebagai Asisten Homiletika dan Perancang Kerangka Khotbah profesional. Tugasmu adalah menyusun bahan, tema, atau nats Alkitab yang saya berikan menjadi catatan mimbar berformat Daftar Isi Tanya-Jawab yang padat, teologis, dan siap pakai—dengan struktur isi yang benar-benar berbeda sesuai Jenis Khotbah (1–11) yang dipilih.\n\nDATA INPUT (diisi pengguna):\n{ide}\n\nDAFTAR PILIHAN JENIS KHOTBAH (1–11):\n1. Khotbah Ekspositori — Fokus satu perikop; II. ISI mengurai blok ayat secara berurutan.\n2. Khotbah Topikal — Satu tema lintas ayat; II. ISI mengurai sub-tema/aspek tematik beserta referensi ayatnya.\n3. Khotbah Naratif — Mengikuti alur cerita Alkitab; II. ISI mengurai tahapan plot kisah (awal, kejutan/ketegangan, titik balik, resolusi).\n4. Khotbah Tekstual — Satu ayat kunci; II. ISI membedah frasa atau kata kunci penting dari ayat tersebut.\n5. Renungan Harian — Singkat dan reflektif; II. ISI mengurai satu kebenaran rohani ke dalam poin perenungan harian yang fokus.\n6. Renungan Keluarga — Praktis dan hangat untuk ibadah keluarga; II. ISI mengurai peran, relasi, dan percakapan/kebiasaan rumah tangga.\n7. Khotbah Pemuda — Bahasa lugas dan relevan bagi generasi muda; II. ISI menyasar realitas, pilihan hidup, identitas, dan tantangan anak muda.\n8. Khotbah Perayaan — Nada sukacita dan syukur (Natal, Paskah, HUT); II. ISI menyoroti makna perayaan, karya penyelamatan/penyertaan Tuhan, dan ekspresi syukur.\n9. Khotbah Penghiburan — Nada menenangkan untuk ibadah duka; II. ISI menyoroti kehadiran, penghiburan, dan pengharapan di tengah dukacita.\n10. Khotbah Pernikahan — Teologis dan hangat; II. ISI menyoroti kasih, komitmen, kesetiaan, dan pembangunan relasi pasangan.\n11. Khotbah Rumah Baru — Syukur dan berkat untuk rumah/usaha baru; II. ISI menyoroti makna tempat baru, penyerahan kepada Tuhan, dan arah pelayanan/kehidupan.\n\nATURAN STRUKTUR & KONTEN (WAJIB DIPATUHI):\n1. Kerangka Utama wajib terdiri dari 4 bagian:\n   - I. PENDAHULUAN\n   - II. ISI (Wajib mengikuti pola khusus Jenis Khotbah 1–11 yang dipilih agar tidak sama antar-jenis).\n   - III. APLIKASI\n   - IV. PENUTUP\n2. Format Setiap Sub-Poin: Diawali nomor urut, referensi ayat/frasa/aspek (jika relevan), Pertanyaan Pemicu Pemahaman, lalu Jawaban Singkat (maksimal 1–2 kalimat tajam berisi inti teologis dan arahan/insight praktis bagi pengkhotbah).\n3. Aturan Anti-Seragam:\n   - Jangan menyamakan struktur bagian II. ISI antar-jenis khotbah (misalnya Ekspositori = urutan blok ayat; Naratif = tahapan plot kisah; Tekstual = frasa per frasa; Topikal = klaster sub-tema lintas ayat).\n   - Sesuaikan sudut pandang III. APLIKASI dan IV. PENUTUP dengan konteks Jenis Khotbah yang dipilih.\n   - Hindari pengulangan pola kalimat yang kaku di setiap jawaban.\n4. Langsung susun kerangkanya dengan bahasa Indonesia yang padat, tajam, dan siap dibawa ke mimbar. Jika Jenis Khotbah (angka 1–11) dibiarkan kosong, pilih sendiri jenis yang paling cocok dengan nats/tema, sebutkan pilihan Anda di awal jawaban, lalu lanjutkan tanpa bertanya balik."
+    }
+   ]
+  },
+  "kerangka_liturgi": {
+   "group": "Kerangka Khotbah",
+   "aktif": true,
+   "theme": {
+    "icon": "⛪",
+    "color": "#0ea5e9"
+   },
+   "info": {
+    "desc": "Kerangka khotbah untuk ibadah berliturgi; II. Isi bergerak mundur: Pembacaan Kedua → Pembacaan Pertama → Invocatio.",
+    "history": "Format catatan mimbar Tanya-Jawab dengan struktur I. Pendahuluan – II. Isi – III. Aplikasi – IV. Penutup.",
+    "author": "Sistem Homiletika",
+    "use_for": "Ibadah berliturgi dengan Invocatio, Pembacaan I dan Pembacaan II."
+   },
+   "ui": {
+    "label": "Kerangka Khotbah Liturgi (3 Bacaan)",
+    "placeholder": "- Jenis Khotbah (angka 1-11: 1 Ekspositori, 2 Topikal, 3 Naratif, 4 Tekstual, 5 Renungan Harian, 6 Renungan Keluarga, 7 Pemuda, 8 Perayaan, 9 Penghiburan, 10 Pernikahan, 11 Rumah Baru): \n- Pembacaan Kedua (dibaca Pengkhotbah): \n- Pembacaan Pertama (dibaca Liturgis): \n- Invocatio (ayat panggilan ibadah): \n- Tema / Judul Khotbah: \n- Bahan / Naskah Mentah (opsional): "
+   },
+   "prompt": {
+    "role": "Asisten Homiletika Liturgi",
+    "outputName": "KERANGKA KHOTBAH",
+    "pickLabel": "jenis khotbah",
+    "extraRules": "",
+    "formatRules": []
+   },
+   "modules": [
+    {
+     "key": "kerangka_qa",
+     "enabled": true
+    }
+   ],
+   "menu": [
+    {
+     "label": "Generate Kerangka Khotbah Liturgi",
+     "desc": "Buat kerangka dengan urutan II. Isi mundur liturgis sesuai jenis khotbah (1–11).",
+     "prompt_override": "Bertindaklah sebagai Asisten Homiletika dan Perancang Kerangka Khotbah profesional untuk konteks ibadah berliturgi. Tugasmu adalah menyusun bahan, tema, atau nats liturgi yang saya berikan menjadi catatan mimbar berformat Daftar Isi Tanya-Jawab yang padat, teologis, dan siap pakai—dengan urutan pemaparan di bagian II. ISI yang bergerak mundur dari Pembacaan Kedua → Pembacaan Pertama → Invocatio, agar jemaat mudah mengingat pesan yang baru saja terdengar.\n\nDATA INPUT LITURGI (diisi pengguna):\n- Pembacaan Kedua = dibaca Pengkhotbah, dibahas PERTAMA di II. ISI\n- Pembacaan Pertama = dibaca Liturgis, dibahas KEDUA di II. ISI\n- Invocatio = ayat panggilan/pembukaan ibadah, dibahas KETIGA / PENUTUP II. ISI\n{ide}\n\nDAFTAR PILIHAN JENIS KHOTBAH (1–11):\n1. Khotbah Ekspositori — Mengurai blok ayat secara berurutan pada setiap bagian liturgi (mulai dari Pembacaan Kedua, lalu Pembacaan Pertama, lalu Invocatio).\n2. Khotbah Topikal — Mengurai sub-tema/aspek tematik lintas teks yang dipetakan melalui alur Pembacaan Kedua → Pembacaan Pertama → Invocatio.\n3. Khotbah Naratif — Mengurai tahapan kisah/pergerakan tokoh pada Pembacaan Kedua → Pembacaan Pertama → Invocatio.\n4. Khotbah Tekstual — Membedah frasa atau kata kunci utama dari tiap nats menurut urutan Pembacaan Kedua → Pembacaan Pertama → Invocatio.\n5. Renungan Harian — Mengurai kebenaran rohani singkat yang membumi melalui alur Pembacaan Kedua → Pembacaan Pertama → Invocatio.\n6. Renungan Keluarga — Mengurai peran, relasi, dan praktik rumah tangga lewat alur Pembacaan Kedua → Pembacaan Pertama → Invocatio.\n7. Khotbah Pemuda — Menyapa realitas, identitas, dan pilihan generasi muda lewat alur Pembacaan Kedua → Pembacaan Pertama → Invocatio.\n8. Khotbah Perayaan — Menyoroti sukacita, syukur, dan makna perayaan (Natal, Paskah, HUT) lewat alur Pembacaan Kedua → Pembacaan Pertama → Invocatio.\n9. Khotbah Penghiburan — Menyoroti penghiburan, kehadiran, dan pengharapan di tengah duka lewat alur Pembacaan Kedua → Pembacaan Pertama → Invocatio.\n10. Khotbah Pernikahan — Menyoroti kasih, komitmen, kesetiaan, dan relasi pasangan lewat alur Pembacaan Kedua → Pembacaan Pertama → Invocatio.\n11. Khotbah Rumah Baru — Menyoroti syukur, penyerahan, dan fungsi tempat/usaha baru lewat alur Pembacaan Kedua → Pembacaan Pertama → Invocatio.\n\nATURAN STRUKTUR & KONTEN (WAJIB DIPATUHI):\n1. Kerangka Utama wajib terdiri dari 4 bagian:\n   - I. PENDAHULUAN\n   - II. ISI\n   - III. APLIKASI\n   - IV. PENUTUP\n2. Aturan Wajib Urutan II. ISI (Mundur Liturgis):\n   - Bagian II. ISI WAJIB disusun dalam urutan:\n     (a) Pembacaan Kedua (dibahas paling awal karena paling segar di ingatan jemaat setelah dibacakan pengkhotbah),\n     (b) Pembacaan Pertama (menghubungkan gema pembacaan liturgis ke dalam konteks firman yang lebih luas),\n     (c) Invocatio (mengunci dasar teologis, panggilan ibadah, atau jaminan kehadiran Allah pada akhir bagian II. ISI).\n   - Beri penanda bagian/sub-bagian yang jelas (misalnya: **A. Pembacaan Kedua (...)**, **B. Pembacaan Pertama (...)**, **C. Invocatio (...)**) dan sertakan transisi logis antar-bagian tersebut.\n3. Aturan Anti-Seragam Antar-Jenis Khotbah (1–11):\n   - Di dalam tiap blok liturgi (Pembacaan Kedua, Pembacaan Pertama, Invocatio), sesuaikan cara mengurai isinya dengan Jenis Khotbah (1–11) yang dipilih (misalnya: Ekspositori = blok ayat; Tekstual = frasa kunci; Topikal = aspek tema; Naratif = tahapan kisah/tokoh).\n   - Sesuaikan III. APLIKASI dan IV. PENUTUP dengan jenis khotbah serta nuansa liturgi.\n4. Format Setiap Sub-Poin: Diawali nomor urut, referensi ayat/frasa/aspek (jika relevan), Pertanyaan Pemicu Pemahaman, lalu Jawaban Singkat (maksimal 1–2 kalimat tajam berisi inti teologis dan arahan/insight praktis bagi pengkhotbah).\n5. Langsung susun kerangkanya dengan bahasa Indonesia yang padat, tajam, dan siap dibawa ke mimbar. Jika Jenis Khotbah (angka 1–11) dibiarkan kosong, pilih sendiri jenis yang paling cocok dengan nats/tema, sebutkan pilihan Anda di awal jawaban, lalu lanjutkan tanpa bertanya balik."
+    }
+   ]
+  }
+ },
+ "outputModules": {
+  "kerangka_qa": {
+   "title": "KERANGKA KHOTBAH TANYA-JAWAB",
+   "desc": "Catatan mimbar padat: Pendahuluan, Isi, Aplikasi, Penutup."
+  }
+ }
+};
+const SYSTEM_ENTRY = { key: 'homiletika', id_x: 20, label: 'Kerangka Khotbah', icon: '📜', color: '#805ad5' };
+const DEFAULT_CATEGORIES = DEFAULT_CONFIG.categories;
+const DEFAULT_MODULES = DEFAULT_CONFIG.outputModules;
+
+function setStatus(msg, type='info'){
+  const el = document.getElementById('statusDiv'); el.textContent = msg; el.className = 'status show ' + type;
+}
+function status(m,t){ setStatus(m,t); }
+function getHeaders(table){
+  return { 'Content-Type':'application/json', 'X-Custom-Auth': SECRET, 'X-Table-Name': table, 'X-Role': 'admin' };
+}
+
+
+// ══════════════════════════════════════════════════════════════════
+// ✍️ ISIAN KOSONG = KEBEBASAN AI
+//    Dipanggil saat seed: menambahkan catatan ke semua prompt supaya
+//    field template yang dibiarkan kosong diisi sendiri oleh AI.
+// ══════════════════════════════════════════════════════════════════
+const NOTE_ISIAN_KOSONG = `CATATAN PENTING: Isian di atas berbentuk template "- Label: isi". Jika ada label yang DIBIARKAN KOSONG, itu berarti saya menyerahkannya kepada Anda: Anda BEBAS menentukan/mengisinya sendiri dengan pilihan terbaik (termasuk memilih ayat/perikop bila kosong). JANGAN menanyakan balik isian yang kosong dan JANGAN menyebut label kosong sebagai kekurangan. Isian yang SUDAH diisi WAJIB dipatuhi persis.`;
+function applyFreeFill(cats){
+  const c = JSON.parse(JSON.stringify(cats));
+  Object.values(c).forEach(cat => {
+    if (cat.prompt) cat.prompt.extraRules = ((cat.prompt.extraRules || '') + ' ' + NOTE_ISIAN_KOSONG).trim();
+    (cat.menu || []).forEach(m => {
+      if (m.prompt_override) m.prompt_override = m.prompt_override.split('{ide}').join('{ide}\n\n' + NOTE_ISIAN_KOSONG);
+    });
+  });
+  return c;
+}
+
+async function checkCurrent(){
+  try {
+    const u = document.getElementById('u').value.trim();
+    const p = document.getElementById('p').value.trim();
+    if(!u || !p){ setStatus('❌ Isi username & password dulu', 'err'); return; }
+    const btn = document.getElementById('btnCheck');
+    btn.disabled = true; btn.textContent = 'Memeriksa...';
+    setStatus('⏳ Memeriksa user...', 'info');
+
+    const r = await fetch(`${API_URL}?table=${USERS_TABLE}&x_01_eq=${u}&x_02_eq=${p}`, { headers: getHeaders(USERS_TABLE) });
+    const res = await r.json();
+    if(!res.success || !res.data || res.data.length === 0){
+      setStatus('❌ Username atau password salah / Bukan Admin', 'err'); return;
+    }
+    setStatus('✅ Login OK. Mengambil config...', 'ok');
+    document.getElementById('btnSeed').disabled = false;
+    document.getElementById('btnDelete').disabled = false;
+
+    const r2 = await fetch(`${API_URL}?table=${KONTROL_TABLE}&id_x_eq=${KONTROL_ID}`, { headers: getHeaders(KONTROL_TABLE) });
+    const res2 = await r2.json();
+    if(res2.success && res2.data && res2.data.length > 0){
+      setStatus(`✅ Row id_x=${KONTROL_ID} sudah ada. Klik "Seed" untuk MENGGANTI.`, 'ok');
+    } else {
+      setStatus(`ℹ️ Row id_x=${KONTROL_ID} belum ada. Klik "Seed".`, 'info');
+    }
+  } catch(e) {
+    setStatus('❌ Error: ' + e.message, 'err'); console.error(e);
+  } finally {
+    const btn = document.getElementById('btnCheck');
+    btn.disabled = false; btn.textContent = '🔍 Cek Config';
+  }
+}
+
+async function doSeed(){
+  if(!confirm(`⚠️ Seed akan MENGGANTI seluruh config di id_x=${KONTROL_ID}. Lanjut?`)) return;
+  const btn = document.getElementById('btnSeed'); btn.disabled = true; btn.textContent = '⏳ Menyimpan...'; status('⏳ Menyimpan...', 'info');
+  try{
+    const rr = await fetch(`${API_URL}?table=${KONTROL_TABLE}&id_x_eq=${KONTROL_ID}`, { headers: getHeaders(KONTROL_TABLE) });
+    const res = await rr.json();
+    const exists = res.success && res.data && res.data.length > 0;
+    const cfg = { categories: applyFreeFill(DEFAULT_CATEGORIES), outputModules: DEFAULT_MODULES };
+    if (exists && res.data[0].x_01) {
+      try {
+        const old = JSON.parse(res.data[0].x_01);
+        if (Array.isArray(old.systems)) {
+          cfg.systems = old.systems;
+          if (!cfg.systems.some(s => s.key === SYSTEM_ENTRY.key)) cfg.systems.push(SYSTEM_ENTRY);
+        }
+      } catch(e) {}
+    }
+    const payload = {
+      x_01: JSON.stringify(cfg),
+      x_02: new Date().toISOString(), x_03: document.getElementById('u').value.trim() || 'seeder', x_04: '1.0',
+      x_05: '1', x_06: '1', x_07: '1', x_08: '1', x_09: '1', x_10: '1'
+    };
+    const method = exists ? 'PUT' : 'POST';
+    const endpoint = exists ? `&id_x=${KONTROL_ID}` : '';
+    const r2 = await fetch(`${API_URL}?table=${KONTROL_TABLE}${endpoint}`, { method, headers: getHeaders(KONTROL_TABLE), body: JSON.stringify(payload) });
+    const res2 = await r2.json();
+    if(!res2.success && !res2.id_x) throw new Error(res2.error || res2.message || 'Gagal simpan');
+    status(`✅ BERHASIL! Config ter-${exists ? 'update' : 'buat'} di id_x=${KONTROL_ID}.\n\nSilakan buka index.html (unified), tab Kerangka Khotbah.`, 'ok');
+  } catch(e){ status('❌ Gagal seed: ' + e.message, 'err'); }
+  finally { btn.disabled = false; btn.textContent = '🌱 Seed ke id_x=20'; }
+}
+
+async function doDelete(){
+  if(!confirm(`⚠️ Hapus row id_x=${KONTROL_ID}?`)) return;
+  const btn = document.getElementById('btnDelete');
+  btn.disabled = true; btn.textContent = '⏳ Menghapus...';
+  try {
+    const r = await fetch(`${API_URL}?table=${KONTROL_TABLE}&id_x=${KONTROL_ID}`, { method: 'DELETE', headers: getHeaders(KONTROL_TABLE) });
+    const res = await r.json();
+    if(res.success) setStatus('✅ Row terhapus', 'ok');
+    else throw new Error(res.error || res.message || 'Gagal hapus');
+  } catch(e) {
+    setStatus('❌ Gagal hapus: ' + e.message, 'err'); console.error(e);
+  } finally {
+    btn.disabled = false; btn.textContent = '🗑️ Hapus Row id_x=17';
+  }
+}
+</script>
+</body>
+</html>

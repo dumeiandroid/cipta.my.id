@@ -79,6 +79,7 @@ header h1 span{background:var(--primary);color:#fff;font-size:10px;padding:2px 8
 .cat-textarea{width:100%;padding:11px 14px;border:2px solid #e2e8f0;border-radius:10px;font-size:13px;font-family:inherit;resize:vertical;min-height:130px;line-height:1.5;transition:border .15s}
 .cat-textarea:focus{outline:none;border-color:var(--primary)}
 .cat-textarea::placeholder{color:#a0aec0}
+.cat-note{margin-top:8px;padding:8px 12px;background:#fffbeb;border-left:3px solid #ed8936;border-radius:6px;font-size:12px;line-height:1.5;color:#7b341e}
 .cat-actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
 .btn{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border:none;border-radius:8px;font-weight:600;font-size:13px;cursor:pointer;font-family:inherit;transition:all .15s}
 .btn:disabled{opacity:.5;cursor:not-allowed}
@@ -277,7 +278,8 @@ const FALLBACK_SYSTEMS = [
   { key: 'psikologi-anim', id_x: 16, label: 'Psikologi (Animated)', icon: '✨', color: '#d946ef' },
   { key: 'khotbah',        id_x: 17, label: 'Khotbah & Renungan', icon: '🕊️', color: '#c026d3' },
   { key: 'liturgi',        id_x: 18, label: 'Liturgi 3 Bacaan',   icon: '📖', color: '#0ea5e9' },
-  { key: 'aida',           id_x: 19, label: 'Khotbah AIDA',       icon: '🎯', color: '#e11d48' }
+  { key: 'aida',           id_x: 19, label: 'Khotbah AIDA',       icon: '🎯', color: '#e11d48' },
+  { key: 'homiletika',     id_x: 20, label: 'Kerangka Khotbah',   icon: '📜', color: '#805ad5' }
 ];
 
 // ══════════════════════════════════════════════════════════════════
@@ -586,10 +588,13 @@ function openCategory(key){
   const borderColor = (cat.theme && cat.theme.color) || 'var(--primary)'; const icon = (cat.theme && cat.theme.icon) || '📌';
   const badge = document.getElementById('catIconBadge'); badge.textContent = icon; badge.style.background = borderColor + '22';
   document.getElementById('catTitleText').textContent = cat.ui.label;
-  const ta = document.getElementById('categoryModalIde'); ta.value = ''; ta.placeholder = cat.ui.placeholder;
+  const ta = document.getElementById('categoryModalIde'); ta.value = getTemplateText(cat); ta.placeholder = cat.ui.placeholder;
   document.getElementById('categoryModal').dataset.cat = key; document.getElementById('categoryModal').classList.add('active');
   setTimeout(() => ta.focus(), 50);
 }
+
+const NOTE_KOSONG = '(Catatan: bagian yang tidak diisi akan diisi sendiri atau disesuaikan oleh AI.)';
+function getTemplateText(cat){ const t = (cat && cat.ui && cat.ui.placeholder) || ''; return t ? t.replace(/\s+$/,'') + '\n\n' + NOTE_KOSONG : ''; }
 
 function closeCategoryModal(){ document.getElementById('categoryModal').classList.remove('active'); document.getElementById('categoryModal').dataset.cat = ''; }
 function getCurrentCatKey(){ return document.getElementById('categoryModal').dataset.cat || null; }
@@ -679,7 +684,7 @@ async function saveFromModal(){
   try {
     await apiFetch('', { method: 'POST', body: JSON.stringify(body) });
     showToast('✅ Tersimpan ke database', 'success');
-    document.getElementById('categoryModalIde').value = '';
+    document.getElementById('categoryModalIde').value = getTemplateText(CATEGORIES[key]);
     fetchCategoryCounts();
   } catch(e) {
     showToast('❌ Gagal simpan: ' + e.message, 'error');
