@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Psikotes Online – Lidan Psikologi</title>
+<meta name="robots" content="noindex, nofollow">
+<style>
+:root{--primary:#2563eb;--primary-dark:#1d4ed8;--success:#16a34a;--danger:#dc2626;--bg:#f1f5f9;--card:#fff;--text:#1e293b;--muted:#64748b;--border:#e2e8f0}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:24px 16px}
+#globalLoader{position:fixed;inset:0;background:rgba(255,255,255,.96);display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:9999;gap:14px}
+.spinner{width:42px;height:42px;border:4px solid #e2e8f0;border-top-color:var(--primary);border-radius:50%;animation:spin .75s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#loaderText{color:var(--muted);font-size:.9em}
+.screen{display:none}.screen.active{display:block}
+.card{background:var(--card);border-radius:16px;box-shadow:0 4px 24px rgba(0,0,0,.07);padding:32px;max-width:480px;margin:0 auto}
+.card-wide{max-width:920px}
+.page-title{font-size:1.5em;font-weight:700;color:var(--primary);margin-bottom:6px}
+.page-sub{color:var(--muted);font-size:.9em;line-height:1.6;margin-bottom:20px}
+.form-group{margin-bottom:14px}
+.form-group label{display:block;font-size:.85em;font-weight:600;color:var(--muted);margin-bottom:5px}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:11px 14px;border:2px solid var(--border);border-radius:10px;font-size:.95em;outline:none;transition:border .2s;background:var(--bg);font-family:inherit;color:var(--text)}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--primary);background:#fff}
+.form-group input.error,.form-group select.error,.form-group textarea.error{border-color:var(--danger)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 24px;border:none;border-radius:10px;font-size:.95em;font-weight:600;cursor:pointer;transition:all .2s;width:100%;font-family:inherit}
+.btn+.btn{margin-top:10px}.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn-primary{background:var(--primary);color:#fff}.btn-primary:hover:not(:disabled){background:var(--primary-dark);transform:translateY(-1px)}
+.btn-outline{background:#fff;color:var(--muted);border:2px solid var(--border)}.btn-outline:hover:not(:disabled){border-color:var(--primary);color:var(--primary)}
+.btn-sm{padding:8px 18px;font-size:.85em;width:auto}
+.err-box{background:#fef2f2;border:1.5px solid #fecaca;border-radius:10px;padding:12px 14px;color:var(--danger);font-size:.85em;font-weight:500;margin-top:14px;display:none}
+.err-box.show{display:block}
+.hidden{display:none!important}
+/* ── SOAL ── */
+#topBar{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;gap:12px;flex-wrap:wrap}
+.top-title{font-weight:700;color:var(--primary);font-size:1em}
+#progressInfo{color:var(--muted);font-size:.85em}
+.progress-wrap{background:var(--border);border-radius:99px;height:5px;margin-bottom:24px}
+#progressBar{height:100%;background:var(--primary);border-radius:99px;transition:width .4s}
+#questionContent{min-height:120px}
+.q-label{font-size:.8em;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:8px}
+.q-text{font-size:1em;line-height:1.65;color:var(--text);margin-bottom:20px}
+.options-text{display:flex;flex-direction:column;gap:9px;margin-bottom:16px}
+.opt-text{padding:13px 16px;text-align:left;background:#fff;border:2px solid var(--border);border-radius:10px;cursor:pointer;transition:all .2s;font-size:.9em;line-height:1.5;width:100%;font-family:inherit;color:var(--text)}
+.opt-text:hover{border-color:var(--primary);background:#eff6ff;transform:translateX(4px)}
+.action-bar{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.action-bar .btn{width:auto}
+.skip-badge{background:#fef3c7;color:#92400e;font-size:.75em;padding:2px 8px;border-radius:99px;font-weight:600;text-transform:none;letter-spacing:0}
+/* ── INSTRUKSI ── */
+.instr-section{background:#eff6ff;border-left:4px solid var(--primary);border-radius:8px;padding:16px 20px;margin-bottom:24px}
+.instr-section .instr-heading{font-size:.75em;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--primary);margin-bottom:8px}
+.instr-section p{font-size:.93em;line-height:1.75;color:var(--text);white-space:pre-line}
+.example-block{margin-bottom:24px}
+.example-block .ex-heading{font-size:.75em;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:12px}
+.ex-note{padding:14px 18px;background:#f8fafc;border-radius:8px;font-size:.88em;line-height:1.75;color:var(--muted);white-space:pre-line}
+.start-actions{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.start-actions .btn+.btn{margin-top:0}
+/* ── DASHBOARD DAFTAR SOAL ── */
+.welcome{font-size:1.1em;font-weight:700;margin-bottom:4px}
+.welcome-sub{font-size:.85em;color:var(--muted)}
+.dash-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.dash-token{background:#f0f4ff;border:2px solid #c7d2fe;border-radius:12px;padding:8px 14px;text-align:center}
+.dash-token small{display:block;font-size:.68em;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#6366f1}
+.dash-token b{font-family:'Courier New',monospace;font-size:1.1em;color:#4338ca;letter-spacing:.04em}
+.token-baru{background:#f0fdf4;border:1.5px solid #86efac;color:#14532d;border-radius:10px;padding:10px 14px;font-size:.86em;line-height:1.6;margin-bottom:14px}
+.dash-progress{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+.dp-bar{flex:1;height:6px;background:var(--border);border-radius:99px;overflow:hidden}
+#dashBar{height:100%;width:0;background:var(--success);transition:width .4s}
+#dashProgTxt{font-size:.8em;color:var(--muted);white-space:nowrap;font-weight:600}
+.all-done{background:#eff6ff;border:1.5px solid #93c5fd;color:#1e40af;border-radius:10px;padding:12px 14px;font-size:.9em;font-weight:600;text-align:center;margin-bottom:16px}
+.soal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.soal-btn{display:flex;align-items:center;gap:12px;padding:14px 16px;border:2px solid var(--border);border-radius:12px;background:#fff;cursor:pointer;text-align:left;font-family:inherit;color:var(--text);transition:all .18s}
+.soal-btn:hover:not(:disabled){border-color:var(--primary);background:#eff6ff;transform:translateY(-2px);box-shadow:0 4px 12px rgba(37,99,235,.12)}
+.soal-btn .sb-num{width:32px;height:32px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.85em;flex-shrink:0}
+.soal-btn .sb-title{flex:1;font-size:.9em;font-weight:600;line-height:1.35;min-width:0}
+.soal-btn .sb-file{display:block;margin-top:3px;font-size:.78em;font-weight:600;color:var(--muted);font-family:'Courier New',monospace;word-break:break-all}
+.soal-btn .sb-badge{font-size:.7em;padding:3px 8px;border-radius:99px;font-weight:700;background:#dbeafe;color:var(--primary);white-space:nowrap}
+.soal-btn.done{border-color:#bbf7d0;background:#f0fdf4}
+.soal-btn.done .sb-num{background:var(--success)}
+.soal-btn.done .sb-badge{background:#dcfce7;color:var(--success)}
+.soal-btn.partial{border-color:#fcd34d}
+.soal-btn.partial .sb-badge{background:#fef3c7;color:#92400e}
+.soal-btn:disabled{cursor:default}
+.dash-empty{text-align:center;color:var(--muted);font-size:.9em;padding:28px 8px;line-height:1.7;grid-column:1/-1}
+#toast{position:fixed;left:50%;top:18px;transform:translateX(-50%) translateY(-20px);background:#14532d;color:#fff;padding:10px 18px;border-radius:10px;font-size:.88em;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.2);opacity:0;pointer-events:none;transition:all .3s;z-index:10000;max-width:90%;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@keyframes popIn{from{transform:scale(.8);opacity:0}to{transform:scale(1);opacity:1}}
+@media(max-width:600px){
+  body{padding:8px 4px}.card{padding:16px 12px;border-radius:12px}
+  #topBar{margin-bottom:8px}.progress-wrap{margin-bottom:12px}
+  .opt-text{padding:10px 12px;font-size:.88em}
+  .instr-section{padding:12px 14px;margin-bottom:14px}.ex-note{padding:10px 13px;font-size:.84em}
+  .page-title{font-size:1.25em}
+  .soal-grid{grid-template-columns:1fr}.dash-token{width:100%}
+}
+/* ── MENU ADMIN SOAL ── */
+#adminBar{position:fixed;left:12px;bottom:12px;z-index:9000;display:flex;gap:8px;flex-wrap:wrap}
+#adminBar button{display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border:none;border-radius:999px;font-family:inherit;font-size:.85em;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18);transition:transform .15s}
+#adminBar button:hover{transform:translateY(-2px)}
+#btnTambahSoal{background:var(--primary);color:#fff}
+#btnAiSoal{background:#7c3aed;color:#fff}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:flex-start;justify-content:center;z-index:9500;padding:24px 12px;overflow-y:auto}
+.modal.show{display:flex}
+.modal-box{background:#fff;border-radius:16px;width:100%;max-width:760px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.3);animation:popIn .2s ease}
+.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.modal-head h3{font-size:1.15em;color:var(--primary)}
+.modal-x{background:none;border:none;font-size:1.5em;line-height:1;cursor:pointer;color:var(--muted)}
+.modal-sub{font-size:.84em;color:var(--muted);line-height:1.6;margin-bottom:14px}
+.modal textarea{width:100%;min-height:200px;padding:12px 14px;border:2px solid var(--border);border-radius:10px;font-family:'Courier New',monospace;font-size:.82em;line-height:1.5;outline:none;resize:vertical;background:var(--bg);color:var(--text)}
+.modal textarea:focus{border-color:var(--primary);background:#fff}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
+.modal-actions .btn{width:auto}
+.modal-actions .btn+.btn{margin-top:0}
+.ts-status{margin-top:12px;font-size:.85em;line-height:1.6}
+.ts-status.err{color:var(--danger);font-weight:600}
+.ts-entri{border:2px solid var(--border);border-radius:12px;padding:14px;margin-top:12px}
+.ts-entri.ok{border-color:#86efac;background:#f0fdf4}
+.ts-entri.bad{border-color:#fecaca;background:#fef2f2}
+.ts-row{display:grid;grid-template-columns:70px 1fr;gap:8px;align-items:center;margin-bottom:8px}
+.ts-row label{font-size:.78em;font-weight:700;color:var(--muted);font-family:'Courier New',monospace}
+.ts-row input{width:100%;padding:8px 10px;border:2px solid var(--border);border-radius:8px;font-family:'Courier New',monospace;font-size:.88em;outline:none;background:#fff}
+.ts-row input:focus{border-color:var(--primary)}
+.ts-info{font-size:.84em;line-height:1.6;color:var(--text)}
+.ts-info b{color:var(--primary)}
+.ts-err{margin-top:6px;font-size:.8em;color:var(--danger);line-height:1.55;max-height:140px;overflow:auto}
+.ts-prev{margin-top:6px;font-size:.8em;color:var(--muted);line-height:1.55}
+.ai-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px}
+.ai-grid .form-group{margin-bottom:0}
+@media(max-width:600px){.ai-grid{grid-template-columns:1fr}.modal-box{padding:16px}#adminBar button{padding:9px 13px;font-size:.8em}}
+</style>
+</head>
+<body>
+
+<div id="globalLoader"><div class="spinner"></div><p id="loaderText">Memuat...</p></div>
+<div id="toast"></div>
+
+<!-- ═══ SCREEN: BIODATA ═══ -->
+<div id="screenDaftar" class="screen">
+  <div id="biodataContainer" class="card"></div>
+</div>
+
+<!-- ═══ SCREEN: DAFTAR SOAL ═══ -->
+<div id="screenDash" class="screen">
+  <div class="card card-wide">
+    <div class="dash-head">
+      <div>
+        <div class="welcome" id="welcomeName">Halo!</div>
+        <div class="welcome-sub">Pilih tes di bawah ini untuk mulai mengerjakan.</div>
+      </div>
+      <div class="dash-token"><small>Token Anda</small><b id="dashToken">—</b></div>
+    </div>
+    <div id="dashTokenBaru" class="token-baru hidden">✅ Biodata tersimpan. Token Anda: <b id="dashTokenBaruVal" style="font-family:'Courier New',monospace"></b> — catat token ini dan sebutkan ke tester bila ada kendala.</div>
+    <div class="dash-progress"><div class="dp-bar"><div id="dashBar"></div></div><span id="dashProgTxt"></span></div>
+    <div id="dashAllDone" class="all-done hidden">🎉 Semua tes sudah selesai. Terima kasih atas partisipasi Anda!</div>
+    <div class="soal-grid" id="soalGrid"></div>
+  </div>
+</div>
+
+<!-- ═══ SCREEN: INSTRUKSI ═══ -->
+<div id="screenStart" class="screen">
+  <div class="card card-wide">
+    <div class="page-title" id="startTitle" style="margin-bottom:20px"></div>
+    <div class="instr-section"><div class="instr-heading">📋 Instruksi Pengerjaan</div><p id="startInstructions"></p></div>
+    <div class="example-block" id="exampleBlock">
+      <div class="ex-heading">📖 Contoh Soal &amp; Jawaban</div>
+      <div class="ex-note" id="exNote"></div>
+    </div>
+    <div class="start-actions">
+      <button class="btn btn-primary" id="btnStart" onclick="startTest()">▶ Mulai Tes</button>
+      <button class="btn btn-outline" id="btnBackDash" onclick="showDash()">← Kembali ke Daftar Tes</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ SCREEN: SOAL ═══ -->
+<div id="screenTest" class="screen">
+  <div class="card card-wide">
+    <div id="topBar"><span class="top-title" id="testTitle"></span><span id="progressInfo"></span></div>
+    <div class="progress-wrap"><div id="progressBar" style="width:0%"></div></div>
+    <div id="questionContent"></div>
+    <div class="action-bar" id="actionBar"></div>
+  </div>
+</div>
+
+<!-- ID peserta + tombol rahasia ganti peserta -->
+<div id="idBarWrap" style="position:fixed;bottom:12px;right:12px;z-index:2147483647;display:flex;align-items:center;gap:6px;pointer-events:none;">
+<button id="btnKeluarRahasia" type="button" tabindex="-1" title="Ganti peserta" style="display:none;pointer-events:auto;width:26px;height:26px;padding:0;border-radius:50%;border:2px solid #6366f1;background:#e0e7ff;box-shadow:0 2px 8px rgba(0,0,0,.2);cursor:pointer;align-items:center;justify-content:center;" onclick="doLogout()"><span style="display:block;width:8px;height:8px;border-radius:50%;background:#6366f1;"></span></button>
+<div id="topBarId" style="display:none;font-size:.78em;font-weight:700;color:#4338ca;background:#e0e7ff;border:2px solid #6366f1;border-radius:8px;padding:4px 12px;font-family:'Courier New',monospace;box-shadow:0 2px 8px rgba(0,0,0,.2);pointer-events:none;">ID: —</div>
+</div>
+
+<!-- Peringatan refresh -->
+<div id="refreshWarningOverlay" style="display:none;position:fixed;inset:0;z-index:2147483646;background:rgba(15,23,42,.82);backdrop-filter:blur(4px);align-items:center;justify-content:center;">
+  <div style="background:#fff;border-radius:18px;padding:32px 28px;max-width:360px;width:90%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.35);animation:popIn .25s cubic-bezier(.34,1.56,.64,1)">
+    <div style="font-size:2.8em;margin-bottom:10px">🚫</div>
+    <div style="font-size:1.1em;font-weight:700;color:#dc2626;margin-bottom:8px">Jangan Refresh!</div>
+    <p style="font-size:.88em;color:#475569;line-height:1.65;margin-bottom:20px">Tes sedang berlangsung.<br>Waktu tetap berjalan meski halaman di-refresh.<br><strong style="color:#1e293b">Fokus dan selesaikan soal dengan baik.</strong></p>
+    <button onclick="document.getElementById('refreshWarningOverlay').style.display='none'" style="padding:10px 28px;background:#2563eb;color:#fff;border:none;border-radius:10px;font-size:.95em;font-weight:700;cursor:pointer;font-family:inherit">Oke, Lanjutkan</button>
+  </div>
+</div>
+
+<!-- ═══ MENU ADMIN SOAL (tampil sesuai CONFIG.admin.mode) ═══ -->
+<div id="adminBar" class="hidden">
+  <button id="btnTambahSoal" type="button" onclick="bukaTambahSoal()">➕ Tambah Soal</button>
+  <button id="btnAiSoal" type="button" onclick="bukaAiSoal()">🤖 AI Soal</button>
+</div>
+
+<!-- POPUP: TAMBAH SOAL -->
+<div id="modalTambah" class="modal" onclick="if(event.target===this)tutupModal('modalTambah')">
+  <div class="modal-box">
+    <div class="modal-head"><h3>➕ Tambah Soal</h3><button class="modal-x" onclick="tutupModal('modalTambah')">×</button></div>
+    <p class="modal-sub">Paste JSON hasil dari <b>🤖 AI Soal</b> di bawah ini. Kolom <code>x_01</code> (nama file), <code>x_02</code> (folder) dan <code>x_03</code> (isi soal) akan dikenali otomatis. Boleh juga berisi beberapa soal sekaligus (array).</p>
+    <textarea id="tsInput" placeholder='{ "x_01": "biologi-sel.txt", "x_02": "sma", "x_03": { "meta": {...}, "soal": [...] } }' oninput="tsParseDebounce()"></textarea>
+    <div id="tsStatus" class="ts-status"></div>
+    <div id="tsHasil"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline btn-sm" onclick="tutupModal('modalTambah')">Batal</button>
+      <button class="btn btn-primary btn-sm" id="btnSimpanSoal" onclick="simpanSoalBaru()" disabled>💾 Simpan ke Database</button>
+    </div>
+  </div>
+</div>
+
+<!-- POPUP: AI SOAL -->
+<div id="modalAi" class="modal" onclick="if(event.target===this)tutupModal('modalAi')">
+  <div class="modal-box">
+    <div class="modal-head"><h3>🤖 AI Soal</h3><button class="modal-x" onclick="tutupModal('modalAi')">×</button></div>
+    <p class="modal-sub">Isi materi, lalu klik <b>Salin Prompt</b>. Paste prompt itu ke AI (Claude / ChatGPT / Gemini), salin JSON balasannya, lalu paste ke <b>➕ Tambah Soal</b>.</p>
+    <div class="form-group" style="margin-bottom:10px"><label for="aiMateri">Materi / topik soal</label>
+      <input id="aiMateri" type="text" placeholder="Contoh: Biologi Kelas 10 — Struktur dan Fungsi Sel" oninput="renderPromptAI()"></div>
+    <div class="ai-grid">
+      <div class="form-group"><label for="aiJumlah">Jumlah soal</label><input id="aiJumlah" type="number" min="1" max="100" value="20" oninput="renderPromptAI()"></div>
+      <div class="form-group"><label for="aiOpsi">Jumlah pilihan</label><select id="aiOpsi" onchange="renderPromptAI()"><option value="4">4 (a–d)</option><option value="5" selected>5 (a–e)</option></select></div>
+      <div class="form-group"><label for="aiMenit">Waktu (menit, 0 = tanpa batas)</label><input id="aiMenit" type="number" min="0" max="300" value="0" oninput="renderPromptAI()"></div>
+    </div>
+    <textarea id="aiPrompt" readonly style="min-height:240px"></textarea>
+    <div class="modal-actions">
+      <button class="btn btn-outline btn-sm" onclick="tutupModal('modalAi');bukaTambahSoal()">Buka Tambah Soal →</button>
+      <button class="btn btn-primary btn-sm" style="background:#7c3aed" onclick="salinPromptAI()">📋 Salin Prompt</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════
+// soal_sma.html — SATU model soal saja: PILIHAN GANDA TEKS dengan
+// kunci jawaban (format seperti ist1.txt):
+//   { "meta": {...}, "soal": [ { "question": "...", "options": {"a":"...","b":"..."}, "answer": "a" } ] }
+// Alur: isi biodata → token otomatis → daftar tombol (hanya soal berformat
+// di atas dari tabel SQL) → kerjakan → kembali ke daftar tombol.
+// ════════════════════════════════════════════════════════════
+const CONFIG = {
+  // Form biodata (fragment HTML yang di-inject)
+  fragment: { base: 'https://lidan.co.id/test/', biodataFile: 'biodata-1.html' },
+
+  // Field wajib [id elemen, label]. Field yang tidak ada di form dilewati otomatis.
+  biodata: {
+    wajib: [['bioNama','Nama'],['bioUsia','Usia'],['bioPend','Pendidikan'],['bioGender','Jenis Kelamin']],
+    validasiTelp: true,
+  },
+
+  // Server data peserta — dideteksi dari nama folder (/test/3/ → server 3)
+  server: {
+    default: 2,
+    list: [
+      { label: '1', domain: 'lidan-co-id.pages.dev' },
+      { label: '2', domain: 'tabi.my.id' },
+      { label: '3', domain: 'mobeli.my.id' },
+      { label: '4', domain: 'talentmap.my.id' },
+    ],
+  },
+  database: { tbl: 'nilai1_json', auth: 'admin' },
+
+  // Token otomatis: 'nama' → budixy245 | 'acak' → sma-aB3dE9fGh2Kl
+  token: { format: 'nama', prefix: 'sma', chars: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789' },
+
+  // Sumber soal: tabel SQL (x_01 = nama file, x_02 = folder, x_03 = isi JSON)
+  soalSql: {
+    table: 'soal_sma',
+    domain: 'lidan-co-id.pages.dev',
+    auth: 'admin',
+    limit: 2000,
+    folderFilter: [], // [] = semua folder, contoh: ['psikotest/simpel']
+    kecualikan: [],   // nama file yang disembunyikan, contoh: ['ist0'] (.txt boleh ditulis/tidak)
+    saveField: 'x_05',// kolom simpan skor (bisa ditimpa meta.saveField di file soal)
+  },
+
+  // Menu ➕ Tambah Soal & 🤖 AI Soal
+  admin: {
+    // 'param'  = menu hanya muncul kalau URL diberi ?admin  (contoh: soal_sma.html?admin)
+    // 'selalu' = menu selalu muncul (termasuk untuk peserta)
+    // 'mati'   = menu tidak pernah muncul
+    mode: 'selalu',
+    param: 'admin',
+    folderDefault: 'sma', // isi x_02 bawaan kalau JSON tidak menyebut folder
+  },
+
+  daftar: {
+    bolehUlang: false, // true = tes yang selesai boleh diulang (skor lama ditimpa)
+    urut: 'nama',      // 'nama' | 'judul' | 'id'
+    tampilLewati: true,// tombol "Lewati" di tiap soal (soal yang dilewati muncul lagi di akhir)
+  },
+};
+
+// ── Turunan CONFIG ──
+const SERVERS=CONFIG.server.list;
+const _fp=location.pathname.split('/').filter(Boolean),_c1=_fp[_fp.length-1],_c2=_fp[_fp.length-2];
+const _fs=/^\d+$/.test(_c1)?parseInt(_c1):(/^\d+$/.test(_c2)?parseInt(_c2):NaN);
+const SERVER=(_fs>=1&&_fs<=SERVERS.length)?_fs:CONFIG.server.default;
+const ACTIVE_DOMAIN=(SERVERS[SERVER-1]||SERVERS[0]).domain;
+const API_W=`https://${ACTIVE_DOMAIN}/api/contacts_filter_dinamis6`;
+const API_R=`https://${ACTIVE_DOMAIN}/api/contacts_filter_dinamis7`;
+const TBL=CONFIG.database.tbl,AUTH=CONFIG.database.auth,CHARS=CONFIG.token.chars;
+const SOAL_CFG=CONFIG.soalSql,SOAL_API=`https://${SOAL_CFG.domain}/api/contacts_filter_dinamis7`;
+const BOLEH_ULANG=!!CONFIG.daftar.bolehUlang;
+
+// ── State ──
+let cu=null,cfg=null,qs=[],qi=0,ua=[],sc=0,tl=0,ti=null,tStarted=false,swEl=0,skip=[],ans=[],vMap={};
+let SOAL_LIST=[],_daftarErr=null,_tokenBaru=null,_daftarBusy=false;
+
+// ── Util ──
+const $=id=>document.getElementById(id);
+const sl=t=>{$('loaderText').innerText=t||'Memuat...';$('globalLoader').classList.remove('hidden')};
+const hl=()=>$('globalLoader').classList.add('hidden');
+const ss=id=>{document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));$(id).classList.add('active');window.scrollTo(0,0)};
+const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const shortTitle=t=>(t||'').split(' — ')[0];
+const td=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const tsNow=()=>{const d=new Date();return td()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0')};
+const namaFile=()=>(location.pathname.split('/').pop()||'').replace(/\.html?$/i,'')||'index';
+const rs=n=>{let r='';for(let i=0;i<n;i++)r+=CHARS[Math.floor(Math.random()*CHARS.length)];return r};
+const aF=async(u,o={})=>(await fetch(u,o)).json();
+const aG=id=>aF(`${API_R}?table=${TBL}&id_x=${id}`,{headers:{'X-Custom-Auth':AUTH}});
+const aP=(id,b)=>fetch(`${API_W}?table=${TBL}&id_x=${id}`,{method:'PUT',headers:{'Content-Type':'application/json','X-Custom-Auth':AUTH},body:JSON.stringify(b)});
+const _jf=f=>{try{return JSON.parse((cu&&cu[f])||'{}')||{}}catch{return{}}};
+function showToast(m){const t=$('toast');if(!t||!m)return;t.textContent=m;t.classList.add('show');clearTimeout(showToast._t);showToast._t=setTimeout(()=>t.classList.remove('show'),3500)}
+
+// ── Token ──
+async function chkTok(t){try{const d=await aF(`${API_R}?table=${TBL}&x_01_eq=${encodeURIComponent(t)}`,{headers:{'X-Custom-Auth':AUTH}});return d.success&&d.count>0}catch{return false}}
+async function genTok(pfx){for(let i=0;i<10;i++){const t=pfx+'-'+rs(i<8?12:14);if(!(await chkTok(t)))return t}return pfx+'-'+rs(16)}
+function genTokenDariNama(nama,id_x){
+  let d=((nama||'').trim().split(/\s+/)[0]||'peserta').toLowerCase().replace(/[^a-z0-9]/g,'')||'peserta';
+  return d+rs(2).toLowerCase().replace(/[^a-z0-9]/g,'a')+id_x;
+}
+
+// ── Backup progres lokal (failover saat pindah server manual) ──
+const _bakKey=tok=>'_cu_bak_'+(tok||'');
+function simpanCuBak(){
+  try{const tok=localStorage.getItem('token');if(!tok||!cu)return;const b={};Object.keys(cu).forEach(k=>{if(k!=='id_x'&&k!=='x_01')b[k]=cu[k]});localStorage.setItem(_bakKey(tok),JSON.stringify(b))}catch(e){console.warn('[bak]',e)}
+}
+async function failoverIsiDariBackupLokal(tok){
+  try{
+    const raw=localStorage.getItem(_bakKey(tok));if(!raw)return;
+    const bak=JSON.parse(raw),upd={};
+    Object.keys(bak).forEach(k=>{
+      const bv=bak[k],cv=cu[k];let bo=null,co=null;try{bo=JSON.parse(bv)}catch{}try{co=JSON.parse(cv)}catch{}
+      if(bo&&typeof bo==='object'&&!Array.isArray(bo)){const m=JSON.stringify(Object.assign({},(co&&typeof co==='object')?co:{},bo));if(m!==(cv||''))upd[k]=m}
+      else if(bv!=null&&bv!==''&&bv!==cv)upd[k]=bv;
+    });
+    if(!Object.keys(upd).length)return;
+    await aP(cu.id_x,upd);Object.assign(cu,upd);console.log('[FAILOVER] disinkronkan dari backup lokal',upd);
+  }catch(e){console.warn('[FAILOVER]',e)}
+}
+
+// ═══════════════════════════════════════════
+// BIODATA → TOKEN → LANGSUNG MASUK
+// ═══════════════════════════════════════════
+function syncRadioStyle(){
+  const y=$('bioKesediaanY'),n=$('bioKesediaanN');
+  const ly=$('radioLabelBersedia'),ln=$('radioLabelTidak');
+  if(!ly||!ln)return;
+  ly.style.borderColor=(y&&y.checked)?'var(--primary)':'var(--border)';
+  ly.style.background=(y&&y.checked)?'#eff6ff':'';
+  ln.style.borderColor=(n&&n.checked)?'var(--primary)':'var(--border)';
+  ln.style.background=(n&&n.checked)?'#eff6ff':'';
+}
+
+function collectBiodataDinamis(){
+  const c=document.getElementById('biodataContainer');
+  if(!c)return{};
+  const hasil={};
+
+  // 1) Grup checkbox multi-pilih (>1 checkbox berbagi name yang sama) →
+  //    dikumpulkan sebagai array value yang tercentang.
+  const checkboxGroupNames=new Set();
+  c.querySelectorAll('input[type="checkbox"][name]').forEach(el=>{
+    if(el.dataset&&el.dataset.skipAutocollect==='true')return;
+    const sameName=c.querySelectorAll(`input[type="checkbox"][name="${CSS.escape(el.name)}"]`);
+    if(sameName.length>1)checkboxGroupNames.add(el.name);
+  });
+  checkboxGroupNames.forEach(name=>{
+    hasil[name]=Array.from(c.querySelectorAll(`input[type="checkbox"][name="${CSS.escape(name)}"]:checked`)).map(el=>el.value);
+  });
+
+  // 2) Semua field flat lainnya: input/select/textarea, kunci = id (kalau ada)
+  //    atau name (fallback). File & radio ditangani terpisah; checkbox yang
+  //    sudah masuk grup di langkah 1 dilewati supaya tidak dobel.
+  c.querySelectorAll('input, select, textarea').forEach(el=>{
+    if(['button','submit','file','radio'].includes(el.type))return;
+    if(el.type==='checkbox'&&el.name&&checkboxGroupNames.has(el.name))return;
+    if(el.dataset&&el.dataset.skipAutocollect==='true')return;
+    const key=el.id||el.name;
+    if(!key)return; // elemen tanpa id maupun name tidak punya nama field yang bisa dipakai
+    hasil[key]=el.type==='checkbox'?el.checked:el.value;
+  });
+
+  const radioNames=new Set();
+  c.querySelectorAll('input[type="radio"][name]').forEach(el=>radioNames.add(el.name));
+  radioNames.forEach(name=>{
+    const checked=c.querySelector(`input[type="radio"][name="${CSS.escape(name)}"]:checked`);
+    hasil[name]=checked?checked.value:'';
+  });
+  return hasil;
+}
+
+async function handleDaftar(){
+  if(_daftarBusy)return;
+  let eb=$('daftarErrBox');
+  if(!eb){eb=document.createElement('div');eb.id='daftarErrBox';eb.className='err-box';$('biodataContainer').appendChild(eb)}
+  eb.classList.remove('show');
+  const err=(el,msg)=>{if(el){el.classList.add('error');el.focus()}eb.textContent=msg;eb.classList.add('show')};
+  for(const[id,lb]of(CONFIG.biodata.wajib||[])){
+    const el=$(id);if(!el)continue;el.classList.remove('error');
+    if(!String(el.value||'').trim())return err(el,'Mohon isi: '+lb);
+  }
+  const telpEl=$('bioTelp');let telpVal='';
+  if(telpEl){
+    telpEl.classList.remove('error');telpVal=telpEl.value.trim().replace(/\s+/g,'');
+    if(!telpVal)return err(telpEl,'Mohon isi: Nomor Telepon / WhatsApp');
+    if(CONFIG.biodata.validasiTelp&&!/^(\+62|62|0)[0-9]{8,13}$/.test(telpVal))return err(telpEl,'Format nomor telepon tidak valid. Contoh: 08123456789 atau +6281234567890');
+  }
+  const kesEl=document.querySelector('input[name="bioKesediaan"]:checked');
+  if(document.querySelector('input[name="bioKesediaan"]')&&!kesEl){
+    const ly=$('radioLabelBersedia'),ln=$('radioLabelTidak');if(ly)ly.style.borderColor='var(--danger)';if(ln)ln.style.borderColor='var(--danger)';
+    return err(null,'Mohon pilih kesediaan dihubungi perusahaan.');
+  }
+  const dyn=collectBiodataDinamis(),v=id=>{const el=$(id);return el?String(el.value||'').trim():''};
+  const bio={...dyn,nama:v('bioNama')||dyn.nama||'',usia:v('bioUsia'),pendidikan:v('bioPend'),jenis_kelamin:v('bioGender'),telepon:telpVal,
+    kesediaan_dihubungi:kesEl?kesEl.value:'tidak_berlaku',tgl_tes:td(),status:'aktif',versi:'soal_sma',nama_file:namaFile()};
+
+  _daftarBusy=true;sl('Menyimpan biodata...');
+  try{
+    let tok=await genTok(CONFIG.token.prefix||'sma');
+    const bioStr=JSON.stringify(bio);
+    const res=await aF(`${API_W}?table=${TBL}`,{method:'POST',headers:{'Content-Type':'application/json','X-Custom-Auth':AUTH},body:JSON.stringify({x_01:tok,x_02:bioStr})});
+    if(!res.success)throw new Error(res.message||res.error||'Gagal menyimpan data.');
+    const idx=res.id_x??(res.data&&res.data.id_x);
+    if(idx==null)throw new Error('Server tidak mengembalikan id_x.');
+    if(CONFIG.token.format==='nama'){try{const t2=genTokenDariNama(bio.nama,idx);await aP(idx,{x_01:t2});tok=t2}catch(e){console.warn('[token]',e)}}
+    localStorage.setItem('token',tok);localStorage.setItem('db_id',String(idx));
+    cu={id_x:idx,x_01:tok,x_02:bioStr};vMap={};simpanCuBak();_tokenBaru=tok;
+    await siapkanDaftar();await showDash();
+  }catch(e){hl();err(null,'⚠ '+e.message)}
+  finally{_daftarBusy=false}
+}
+
+// ═══════════════════════════════════════════
+// DAFTAR SOAL — hanya format PILIHAN GANDA TEKS + kunci jawaban
+// ═══════════════════════════════════════════
+const IMG_RE=/\.(png|jpe?g|gif|webp|svg|bmp)(\?.*)?$/i;
+const isTeks=v=>{const s=String(v??'').trim();return s!==''&&!IMG_RE.test(s)&&!/^data:image\//i.test(s)&&!/<img\b/i.test(s)};
+function ambilSoalTeks(data){
+  if(!data||typeof data!=='object')return null;
+  const meta=(!Array.isArray(data)&&data.meta)||{};
+  if(meta.type&&meta.type!=='text_choice')return null;            // tipe lain ditolak
+  const soal=Array.isArray(data)?data:data.soal;
+  if(!Array.isArray(soal)||!soal.length)return null;
+  const ok=soal.every(q=>{
+    if(!q||typeof q.question!=='string'||!isTeks(q.question))return false;
+    if(!q.options||typeof q.options!=='object'||Array.isArray(q.options))return false;
+    const ks=Object.keys(q.options).filter(k=>String(q.options[k]??'').trim()!=='');
+    if(ks.length<2||!ks.every(k=>isTeks(q.options[k])))return false;
+    return q.answer!=null&&ks.includes(String(q.answer));       // wajib ada kunci jawaban
+  });
+  return ok?{meta,soal}:null;
+}
+
+async function loadDaftarSoal(){
+  const r=await aF(`${SOAL_API}?table=${SOAL_CFG.table}&limit=${SOAL_CFG.limit||2000}`,{headers:{'X-Custom-Auth':SOAL_CFG.auth},cache:'no-store'});
+  if(r.success===false)throw new Error(r.error||r.message||'API error');
+  const rows=Array.isArray(r.data)?r.data:(r.data?[r.data]:[]);
+  const map={};
+  rows.forEach(x=>{const n=String(x.x_01??'').trim(),f=String(x.x_02??'').trim();if(!n)return;const k=(f+'/'+n).toLowerCase();if(!map[k]||(+x.id_x>+map[k].id_x))map[k]=x});
+  const ff=(SOAL_CFG.folderFilter||[]).map(s=>s.toLowerCase().replace(/^\/+|\/+$/g,''));
+  const ex=(SOAL_CFG.kecualikan||[]).map(s=>s.toLowerCase().replace(/\.txt$/i,''));
+  const list=[],dilewati=[];
+  Object.values(map).forEach(x=>{
+    const nama=String(x.x_01).trim(),folder=String(x.x_02??'').trim(),key=nama.replace(/\.txt$/i,'');
+    if(ff.length&&!ff.includes(folder.toLowerCase()))return;
+    if(ex.includes(key.toLowerCase()))return;
+    let data;try{data=typeof x.x_03==='string'?JSON.parse(x.x_03):x.x_03}catch{dilewati.push(nama+' (JSON rusak)');return}
+    const p=ambilSoalTeks(data);
+    if(!p){dilewati.push(nama);return}
+    list.push({key,nama,folder,_id:+x.id_x||0,title:p.meta.title||key,meta:p.meta,soal:p.soal,id:key,saveField:p.meta.saveField||SOAL_CFG.saveField||'x_05'});
+  });
+  const u=CONFIG.daftar.urut;
+  list.sort((a,b)=>u==='id'?a._id-b._id:u==='judul'?a.title.localeCompare(b.title,'id',{numeric:true}):a.key.localeCompare(b.key,'id',{numeric:true}));
+  SOAL_LIST=list;
+  console.log(`[daftar] ${list.length} soal teks ditampilkan:`,list.map(i=>i.nama));
+  if(dilewati.length)console.log(`[daftar] ${dilewati.length} file bukan format pilihan-ganda-teks (disembunyikan):`,dilewati);
+}
+async function siapkanDaftar(){
+  _daftarErr=null;
+  try{sl('Memuat daftar tes...');await loadDaftarSoal()}
+  catch(e){console.error('[daftar]',e);_daftarErr=e.message||String(e);SOAL_LIST=[]}
+}
+function isDone(it){const v=_jf(it.saveField)[it.id];return v!=null&&v!==''}
+const isPartial=it=>localStorage.getItem('_activeTask')===it.id;
+
+async function showDash(toast){
+  clearInterval(ti);
+  if(!SOAL_LIST.length&&!_daftarErr)await siapkanDaftar();
+  hl();
+  let bio={};try{bio=JSON.parse(cu.x_02||'{}')}catch{}
+  $('welcomeName').innerText='Halo, '+(bio.nama||'Peserta')+'!';
+  $('dashToken').textContent=(cu&&cu.x_01)||localStorage.getItem('token')||'—';
+  if(_tokenBaru){$('dashTokenBaruVal').textContent=_tokenBaru;$('dashTokenBaru').classList.remove('hidden')}
+  const g=$('soalGrid');g.innerHTML='';
+  if(_daftarErr)g.innerHTML=`<div class="dash-empty">⚠ Gagal memuat daftar tes.<br><small>${esc(_daftarErr)}</small><br><br><button class="btn btn-primary btn-sm" onclick="muatUlangDaftar()">↻ Coba Lagi</button></div>`;
+  else if(!SOAL_LIST.length)g.innerHTML=`<div class="dash-empty">Belum ada tes yang tersedia.<br><br><button class="btn btn-outline btn-sm" onclick="muatUlangDaftar()">↻ Muat Ulang</button></div>`;
+  let nDone=0;
+  SOAL_LIST.forEach((it,i)=>{
+    const done=isDone(it),part=!done&&isPartial(it);if(done)nDone++;
+    const b=document.createElement('button');b.type='button';
+    b.className='soal-btn'+(done?' done':part?' partial':'');
+    b.disabled=done&&!BOLEH_ULANG;
+    b.innerHTML=`<span class="sb-num">${done?'✓':i+1}</span><span class="sb-title">${esc(shortTitle(it.title))}<small class="sb-file">${esc(it.nama)}</small></span><span class="sb-badge">${done?(BOLEH_ULANG?'Ulangi':'Selesai'):part?'Lanjutkan':'▶ Mulai'}</span>`;
+    b.onclick=()=>bukaSoal(i);g.appendChild(b);
+  });
+  const tot=SOAL_LIST.length;
+  $('dashBar').style.width=(tot?Math.round(nDone/tot*100):0)+'%';
+  $('dashProgTxt').textContent=tot?`${nDone} / ${tot} selesai`:'';
+  const all=tot>0&&nDone===tot;
+  $('dashAllDone').classList.toggle('hidden',!all);
+  if(all&&!bio.selesai_semua)catatSelesaiSemua();
+  ss('screenDash');tampilTopBarId();
+  if(toast)showToast(toast);
+}
+async function muatUlangDaftar(){SOAL_LIST=[];await siapkanDaftar();await showDash()}
+async function catatSelesaiSemua(){
+  try{const id=cu.id_x,cur=await aG(id);let b={};try{b=JSON.parse(cur.data.x_02||'{}')}catch{}
+    if(b.selesai_semua)return;b.selesai_semua=tsNow();b.nama_file=namaFile();
+    const s=JSON.stringify(b);await aP(id,{x_02:s});cu.x_02=s;simpanCuBak()}catch(e){console.warn('[selesai_semua]',e)}
+}
+
+// ═══════════════════════════════════════════
+// INSTRUKSI & PENGERJAAN SOAL
+// ═══════════════════════════════════════════
+function buatCfg(it){const m=it.meta||{};return{id:it.id,_taskId:it.id,saveField:it.saveField,title:m.title||it.key,instructions:m.instructions||m.desc||'',exNote:m.exNote||'',timer:parseInt(m.timer)||0,logField:m.logField||null,soal:it.soal}}
+function bukaSoal(i){
+  const it=SOAL_LIST[i];if(!it)return;
+  if(isDone(it)&&!BOLEH_ULANG)return;
+  cfg=buatCfg(it);
+  $('startTitle').innerText=shortTitle(cfg.title);
+  $('startInstructions').innerText=cfg.instructions;
+  $('exNote').innerText=cfg.exNote;
+  $('exampleBlock').style.display=String(cfg.exNote).trim()?'':'none';
+  ss('screenStart');tampilTopBarId();
+}
+function startTest(){
+  localStorage.setItem('_activeTask',cfg._taskId);
+  qs=cfg.soal;
+  const sv=localStorage.getItem('_st_'+cfg._taskId);
+  if(sv){try{const s=JSON.parse(sv);qi=s.qIndex||0;ua=s.userAnswers||[];sc=s.correctScore||0;tl=s.timeLeft??cfg.timer;skip=s.skippedIndices||[];ans=s.answeredIndices||[]}catch{resetSt()}}
+  else resetSt();
+  $('testTitle').innerText=shortTitle(cfg.title);ss('screenTest');tStarted=false;tampilTopBarId();
+  if(cfg.timer>0)startTimer();else startSW();
+  renderQ();
+}
+function resetSt(){qi=0;ua=[];sc=0;tl=cfg.timer||0;skip=[];ans=[]}
+function startTimer(){
+  if(tStarted)return;tStarted=true;
+  const isResume=tl<cfg.timer;
+  if(tl<=0)tl=cfg.timer;
+  logTimer();
+  ti=setInterval(()=>{tl--;logTimer();saveSt();if(tl<=0){clearInterval(ti);endTest(true)}},1000);
+  if(!isResume)syncT('START:'+cfg.title+':'+new Date().toISOString()+':'+cfg.timer);
+}
+function startSW(){swEl=0;ti=setInterval(()=>{swEl++;saveSt()},1000)}
+function logTimer(){console.log('[TIMER]',cfg._taskId,String(Math.floor(tl/60)).padStart(2,'0')+':'+String(tl%60).padStart(2,'0'))}
+async function syncT(v){const id=localStorage.getItem('db_id');if(!id)return;try{await aP(id,{x_04:v})}catch{}}
+function saveSt(){localStorage.setItem('_st_'+cfg._taskId,JSON.stringify({qIndex:qi,userAnswers:ua,correctScore:sc,timeLeft:tl,skippedIndices:skip,answeredIndices:ans}))}
+
+function updProg(){
+  const tot=qs.length;
+  $('progressBar').style.width=(tot?Math.round((ans.length/tot)*100):0)+'%';
+  let info=`Soal ${qi+1} / ${tot}`;if(skip.length)info+=` · ⟳ ${skip.length} dilewati`;
+  $('progressInfo').innerText=info;
+}
+function renderQ(){
+  if(qi<0||qi>=qs.length){if(skip.length){qi=skip.shift();saveSt()}else{endTest(false);return}}
+  updProg();
+  const q=qs[qi];let opts='';
+  for(const k of Object.keys(q.options)){if(!String(q.options[k]??'').trim())continue;
+    opts+=`<button class="opt-text" onclick="subTC('${esc(k)}')"><strong>${esc(k)}.</strong> ${q.options[k]}</button>`}
+  const sb=skip.includes(qi)?' <span class="skip-badge">⟳ Dilewati</span>':'';
+  $('questionContent').innerHTML=`<div class="q-label">Soal No. ${qi+1}${sb}</div><div class="q-text">${q.question}</div><div class="options-text">${opts}</div>`;
+  $('actionBar').innerHTML=CONFIG.daftar.tampilLewati?`<button class="btn btn-outline btn-sm" onclick="skipQ()">Lewati</button>`:'';
+}
+// Jawaban dicocokkan ke kunci di memori (kunci TIDAK ditulis ke tombol/HTML)
+function subTC(k){const ok=String(k)===String(qs[qi].answer);mAns(qi);ua.push(`${qi+1}${k}${ok?'v':'x'}`);if(ok)sc++;saveSt();goNx()}
+function nextIdx(){for(let i=qi+1;i<qs.length;i++){if(!ans.includes(i)&&!skip.includes(i))return i}return -1}
+function goNx(){const f=nextIdx();if(f!==-1)qi=f;else if(skip.length)qi=skip.shift();else{saveSt();endTest(false);return}saveSt();renderQ()}
+function skipQ(){
+  if(!skip.includes(qi)&&!ans.includes(qi)){skip.push(qi);ua.push(`${qi+1}SKIPx`)}
+  const f=nextIdx();if(f!==-1)qi=f;else if(skip.length)qi=skip.shift();else{saveSt();endTest(false);return}
+  saveSt();renderQ();
+}
+function mAns(idx){if(!ans.includes(idx))ans.push(idx);const p=skip.indexOf(idx);if(p!==-1){skip.splice(p,1);const u=ua.indexOf(`${idx+1}SKIPx`);if(u!==-1)ua.splice(u,1)}}
+
+let _ending=false;
+async function endTest(timeout){
+  if(_ending)return;_ending=true;
+  clearInterval(ti);sl('Menyimpan hasil...');const id=localStorage.getItem('db_id');
+  try{
+    const cur=await aG(id),upd={},sf=cfg.saveField;let o={};try{o=JSON.parse(cur.data[sf]||'{}')}catch{}
+    o[cfg.id]=sc;upd[sf]=JSON.stringify(o);
+    if(cfg.logField){let lo={};try{lo=JSON.parse(cur.data[cfg.logField]||'{}')}catch{}lo[cfg.id]=ua.join(';');upd[cfg.logField]=JSON.stringify(lo)}
+    if(cfg.timer>0)upd.x_04='';upd.x_12='';
+    await aP(id,upd);
+    localStorage.removeItem('_st_'+cfg._taskId);localStorage.removeItem('_activeTask');
+    cu=cur.data;Object.assign(cu,upd);
+    await catatSelesaiSubtes(id,cfg.id);
+    await showDash((timeout?'⏱ Waktu habis. ':'✅ ')+shortTitle(cfg.title)+' selesai. Hasil telah tersimpan.');
+  }catch(e){alert('Gagal menyimpan: '+e.message);hl()}
+  finally{_ending=false}
+}
+async function catatSelesaiSubtes(id,taskId){
+  try{const cur=await aG(id);let b={};try{b=JSON.parse(cur.data.x_02||'{}')}catch{}
+    b.nama_file=namaFile();if(!b.log_selesai)b.log_selesai={};b.log_selesai[taskId]=tsNow();
+    const s=JSON.stringify(b);await aP(id,{x_02:s});cu.x_02=s;simpanCuBak()}catch(e){console.warn('[log_selesai]',e)}
+}
+
+// Kalau halaman di-refresh saat tes berjalan → langsung lanjutkan
+function restoreActive(){
+  const at=localStorage.getItem('_activeTask');if(!at)return false;
+  const it=SOAL_LIST.find(x=>x.id===at);
+  if(it&&localStorage.getItem('_st_'+at)){cfg=buatCfg(it);startTest();return true}
+  localStorage.removeItem('_activeTask');return false;
+}
+
+// ═══════════════════════════════════════════
+// MONITOR, ID PESERTA, GANTI PESERTA
+// ═══════════════════════════════════════════
+const isTestActive=()=>$('screenTest').classList.contains('active');
+async function saveV(){const id=localStorage.getItem('db_id');if(!id||!cfg)return;try{vMap[cfg._taskId]=(vMap[cfg._taskId]||0)+1;await aP(id,{x_09:JSON.stringify(vMap)})}catch{}}
+let _hiddenAt=0;
+document.addEventListener('visibilitychange',()=>{
+  if(!isTestActive())return;
+  if(document.hidden){_hiddenAt=Date.now();saveV()}
+  else{if(_hiddenAt&&Date.now()-_hiddenAt>2000)$('refreshWarningOverlay').style.display='flex';_hiddenAt=0}
+});
+document.addEventListener('keydown',e=>{
+  const k=(e.key||'').toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
+  if(ctrl&&k==='s'){e.preventDefault();return}
+  if(!isTestActive())return;
+  if(e.key==='F5'||(ctrl&&(k==='r'||k==='w'))||(e.altKey&&e.key==='F4')){e.preventDefault();e.stopPropagation();$('refreshWarningOverlay').style.display='flex'}
+},true);
+document.addEventListener('contextmenu',e=>{if(isTestActive())e.preventDefault()},true);
+(function(){history.pushState({_t:1},'');addEventListener('popstate',()=>{if(!isTestActive())return;history.pushState({_t:1},'');$('refreshWarningOverlay').style.display='flex'})})();
+
+function tampilTopBarId(){
+  const el=$('topBarId'),kb=$('btnKeluarRahasia'),id=localStorage.getItem('db_id');
+  if(id){el.textContent='ID: '+id;el.style.display='inline-block';kb.style.display='inline-flex'}
+  else{el.style.display='none';kb.style.display='none'}
+}
+function doLogout(){
+  if(isTestActive())return;
+  if(!confirm('Ganti peserta?\n\nSesi peserta ini akan dihapus dari perangkat ini dan halaman kembali ke form biodata.'))return;
+  localStorage.clear();location.reload();
+}
+
+// ═══════════════════════════════════════════
+// MODUL ADMIN SOAL — ➕ Tambah Soal & 🤖 AI Soal
+// (modul terpisah, tetap di file yang sama)
+// ═══════════════════════════════════════════
+const SOAL_W=`https://${SOAL_CFG.domain}/api/contacts_filter_dinamis6`;
+const ADMIN_AKTIF=(()=>{const m=(CONFIG.admin&&CONFIG.admin.mode)||'param';
+  if(m==='selalu')return true;if(m==='mati')return false;
+  return new URLSearchParams(location.search).has((CONFIG.admin&&CONFIG.admin.param)||'admin')})();
+let _tsEntri=[],_tsTimer=null;
+
+function initAdminBar(){
+  if(!ADMIN_AKTIF)return;
+  $('adminBar').classList.remove('hidden');
+  // Sembunyikan saat peserta sedang mengerjakan soal
+  new MutationObserver(()=>$('adminBar').style.display=isTestActive()?'none':'').observe($('screenTest'),{attributes:true,attributeFilter:['class']});
+  renderPromptAI();
+}
+function bukaModal(id){$(id).classList.add('show');document.body.style.overflow='hidden'}
+function tutupModal(id){$(id).classList.remove('show');document.body.style.overflow=''}
+function bukaTambahSoal(){bukaModal('modalTambah');setTimeout(()=>$('tsInput').focus(),50)}
+function bukaAiSoal(){renderPromptAI();bukaModal('modalAi');setTimeout(()=>$('aiMateri').focus(),50)}
+
+// ── Parsing teks paste → daftar entri {x_01,x_02,x_03} ──
+function parseJsonLonggar(txt){
+  let s=String(txt||'').trim().replace(/^﻿/,'');
+  s=s.replace(/^```[a-zA-Z]*\s*/,'').replace(/```\s*$/,'').trim(); // buang ```json ... ```
+  try{return JSON.parse(s)}catch{}
+  const a=s.search(/[\[{]/),b=Math.max(s.lastIndexOf('}'),s.lastIndexOf(']'));
+  if(a>=0&&b>a){try{return JSON.parse(s.slice(a,b+1))}catch(e){throw new Error('JSON tidak valid: '+e.message)}}
+  throw new Error('Teks yang di-paste bukan JSON.');
+}
+const slugNama=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60);
+const isEntri=o=>o&&typeof o==='object'&&!Array.isArray(o)&&('x_01' in o||'x_03' in o||'soal' in o||'meta' in o||'isi' in o||'nama_file' in o);
+
+function normalisasiEntri(o,i){
+  if(!o||typeof o!=='object'||Array.isArray(o))throw new Error(`Entri ${i+1} bukan objek JSON.`);
+  let x01=o.x_01??o.nama_file??o.file??o.filename??o.nama;
+  let x02=o.x_02??o.folder;
+  let x03=o.x_03??o.isi??o.konten??o.data;
+  if(x03===undefined&&(o.soal||o.meta))x03={meta:o.meta||{},soal:o.soal||[]}; // JSON soal murni
+  if(typeof x03==='string'){try{x03=parseJsonLonggar(x03)}catch{throw new Error(`Entri ${i+1}: x_03 bukan JSON valid.`)}}
+  if(Array.isArray(x03))x03={meta:{},soal:x03};
+  if(!x03||typeof x03!=='object')throw new Error(`Entri ${i+1}: isi soal (x_03) tidak ditemukan.`);
+  if(!x03.meta||typeof x03.meta!=='object')x03.meta={};
+  // Rapikan kunci jawaban: "A" → "a" kalau pilihan pakai huruf kecil (dan sebaliknya)
+  (x03.soal||[]).forEach(q=>{
+    if(!q||!q.options||q.answer==null)return;
+    const ks=Object.keys(q.options),a=String(q.answer).trim();
+    if(!ks.includes(a)){const m=ks.find(k=>k.toLowerCase()===a.toLowerCase().replace(/[^a-z0-9]/g,''));if(m)q.answer=m}
+  });
+  x01=String(x01||x03.meta.file||slugNama(x03.meta.title)||('soal-'+Date.now())).trim();
+  if(!/\.[a-z0-9]+$/i.test(x01))x01+='.txt';
+  x02=String(x02??CONFIG.admin.folderDefault??'').trim().replace(/^\/+|\/+$/g,'');
+  return{x_01:x01,x_02:x02,x_03:x03};
+}
+function parseTempelan(txt){
+  const j=parseJsonLonggar(txt);
+  let arr;
+  if(Array.isArray(j))arr=j.length&&j.every(isEntri)?j:[{soal:j}]; // array entri, atau array soal saja
+  else if(Array.isArray(j.entri))arr=j.entri;
+  else arr=[j];
+  return arr.map(normalisasiEntri);
+}
+function validasiSoalTeks(d){
+  const e=[],meta=d.meta||{};
+  if(meta.type&&meta.type!=='text_choice')e.push('meta.type harus "text_choice" (atau dihapus)');
+  const soal=d.soal;
+  if(!Array.isArray(soal)||!soal.length){e.push('Daftar "soal" kosong / tidak ada.');return e}
+  soal.forEach((q,i)=>{const n=`Soal ${i+1}: `;
+    if(!q||typeof q.question!=='string'||!q.question.trim())e.push(n+'"question" kosong');
+    else if(!isTeks(q.question))e.push(n+'"question" berisi gambar');
+    if(!q||!q.options||typeof q.options!=='object'||Array.isArray(q.options)){e.push(n+'"options" harus berbentuk {"a":"...","b":"..."}');return}
+    const ks=Object.keys(q.options).filter(k=>String(q.options[k]??'').trim()!=='');
+    if(ks.length<2)e.push(n+'minimal 2 pilihan jawaban');
+    ks.forEach(k=>{if(!isTeks(q.options[k]))e.push(n+`pilihan "${k}" berisi gambar`)});
+    if(q.answer==null||!ks.includes(String(q.answer)))e.push(n+`"answer" (${q.answer??'kosong'}) tidak ada di pilihan`);
+  });
+  return e;
+}
+
+function tsParseDebounce(){clearTimeout(_tsTimer);_tsTimer=setTimeout(tsParse,250)}
+function tsParse(){
+  const txt=$('tsInput').value,st=$('tsStatus'),box=$('tsHasil');
+  _tsEntri=[];box.innerHTML='';st.className='ts-status';st.textContent='';
+  if(!txt.trim()){$('btnSimpanSoal').disabled=true;return}
+  try{_tsEntri=parseTempelan(txt)}
+  catch(e){st.className='ts-status err';st.textContent='⚠ '+e.message;$('btnSimpanSoal').disabled=true;return}
+  _tsEntri.forEach((en,i)=>{
+    en._err=validasiSoalTeks(en.x_03);
+    const m=en.x_03.meta||{},n=(en.x_03.soal||[]).length,q0=(en.x_03.soal||[])[0];
+    const div=document.createElement('div');div.className='ts-entri '+(en._err.length?'bad':'ok');
+    div.innerHTML=`
+      <div class="ts-row"><label>x_01</label><input value="${esc(en.x_01)}" oninput="_tsEntri[${i}].x_01=this.value.trim()"></div>
+      <div class="ts-row"><label>x_02</label><input value="${esc(en.x_02)}" placeholder="(folder, boleh kosong)" oninput="_tsEntri[${i}].x_02=this.value.trim().replace(/^\\/+|\\/+$/g,'')"></div>
+      <div class="ts-info">${en._err.length?'❌':'✅'} <b>${esc(m.title||'(tanpa judul)')}</b> — ${n} soal${m.timer?` · ⏱ ${Math.round(m.timer/60)} menit`:' · tanpa batas waktu'}</div>
+      ${q0&&q0.question?`<div class="ts-prev">Contoh soal 1: ${esc(String(q0.question).slice(0,140))}</div>`:''}
+      ${en._err.length?`<div class="ts-err">${en._err.slice(0,30).map(esc).join('<br>')}${en._err.length>30?`<br>…dan ${en._err.length-30} masalah lain`:''}</div>`:''}`;
+    box.appendChild(div);
+  });
+  const bad=_tsEntri.filter(e=>e._err.length).length;
+  st.textContent=bad?`⚠ ${bad} dari ${_tsEntri.length} entri belum sesuai format (lihat yang merah). Perbaiki dulu sebelum disimpan.`
+                    :`✅ ${_tsEntri.length} entri siap disimpan ke tabel ${SOAL_CFG.table}.`;
+  if(bad)st.className='ts-status err';
+  $('btnSimpanSoal').disabled=!!bad;
+}
+
+async function simpanSoalBaru(){
+  if(!_tsEntri.length||_tsEntri.some(e=>e._err.length))return;
+  if(_tsEntri.some(e=>!e.x_01)){alert('x_01 (nama file) tidak boleh kosong.');return}
+  const btn=$('btnSimpanSoal');btn.disabled=true;sl('Menyimpan soal...');
+  const H={'Content-Type':'application/json','X-Custom-Auth':SOAL_CFG.auth};
+  let ok=0,gagal=[];
+  try{
+    for(const en of _tsEntri){
+      const body={x_01:en.x_01,x_02:en.x_02,x_03:JSON.stringify(en.x_03)};
+      try{
+        // Cek nama+folder yang sama → tawarkan timpa
+        const cek=await aF(`${SOAL_API}?table=${SOAL_CFG.table}&x_01_eq=${encodeURIComponent(en.x_01)}&limit=500`,{headers:{'X-Custom-Auth':SOAL_CFG.auth},cache:'no-store'});
+        const ada=(cek.data||[]).filter(r=>String(r.x_02??'')===en.x_02&&String(r.x_01??'').toLowerCase()===en.x_01.toLowerCase())
+                                 .sort((a,b)=>(+b.id_x)-(+a.id_x))[0];
+        let r;
+        if(ada){
+          hl();
+          if(!confirm(`Soal "${en.x_02?en.x_02+'/':''}${en.x_01}" sudah ada (id_x ${ada.id_x}).\n\nTimpa dengan yang baru?`)){gagal.push(en.x_01+' (dibatalkan)');sl('Menyimpan soal...');continue}
+          sl('Menyimpan soal...');
+          r=await aF(`${SOAL_W}?table=${SOAL_CFG.table}&id_x=${ada.id_x}`,{method:'PUT',headers:H,body:JSON.stringify(body)});
+        }else{
+          r=await aF(`${SOAL_W}?table=${SOAL_CFG.table}`,{method:'POST',headers:H,body:JSON.stringify(body)});
+        }
+        if(r&&r.success===false)throw new Error(r.message||r.error||'API menolak');
+        ok++;
+      }catch(e){console.error('[tambah soal]',en.x_01,e);gagal.push(en.x_01+' ('+e.message+')')}
+    }
+  }finally{hl();btn.disabled=false}
+  if(gagal.length)alert(`${ok} soal tersimpan.\n\nTidak tersimpan:\n- ${gagal.join('\n- ')}`);
+  if(ok){
+    $('tsInput').value='';tsParse();tutupModal('modalTambah');
+    SOAL_LIST=[];await siapkanDaftar();
+    if(cu)await showDash(`✅ ${ok} soal ditambahkan.`);else{hl();showToast(`✅ ${ok} soal ditambahkan ke tabel ${SOAL_CFG.table}.`)}
+  }
+}
+
+// ── Prompt AI ──
+function buatPromptAI(){
+  const materi=$('aiMateri').value.trim()||'[TULIS MATERI DI SINI, contoh: Biologi Kelas 10 — Struktur dan Fungsi Sel]';
+  const n=Math.max(1,parseInt($('aiJumlah').value)||20);
+  const opsi=parseInt($('aiOpsi').value)||5;
+  const menit=Math.max(0,parseInt($('aiMenit').value)||0);
+  const huruf='abcdefgh'.slice(0,opsi).split('');
+  const folder=(CONFIG.admin&&CONFIG.admin.folderDefault)||'';
+  const opsiContoh=huruf.map(h=>`"${h}": "teks pilihan ${h.toUpperCase()}"`).join(', ');
+  return `Kamu adalah guru dan pembuat soal ujian untuk siswa SMA di Indonesia.
+Buatkan ${n} soal pilihan ganda tentang materi berikut:
+
+MATERI: ${materi}
+
+ATURAN WAJIB:
+1. Setiap soal memiliki tepat ${opsi} pilihan jawaban dengan kunci huruf kecil: ${huruf.join(', ')}.
+2. Hanya ada SATU jawaban benar per soal. Tulis hurufnya (huruf kecil) di "answer".
+3. Sebarkan kunci jawaban secara acak dan merata (jangan didominasi satu huruf).
+4. Semua isi berupa TEKS BIASA: tanpa gambar, tanpa link, tanpa HTML, tanpa LaTeX. Rumus ditulis dengan teks biasa, misalnya x^2, akar(9), 3/4.
+5. Bahasa Indonesia baku, jelas, sesuai jenjang SMA. Pilihan pengecoh harus masuk akal. Jangan memakai pilihan "semua benar" atau "semua salah".
+6. "x_01" = nama file singkat, huruf kecil, tanpa spasi (pakai tanda -), diakhiri .txt. Contoh: "biologi-sel-kelas10.txt".
+7. "x_02" = isi persis "${folder}".
+8. "timer" = ${menit*60} (dalam detik; 0 artinya tanpa batas waktu).
+9. Balas HANYA dengan JSON valid sesuai format di bawah. Tanpa penjelasan, tanpa kalimat pembuka, tanpa tanda \`\`\`.
+
+FORMAT JSON:
+{
+  "x_01": "nama-file.txt",
+  "x_02": "${folder}",
+  "x_03": {
+    "meta": {
+      "title": "Judul tes singkat",
+      "instructions": "Instruksi pengerjaan untuk siswa (2-3 kalimat).",
+      "exNote": "Satu contoh soal beserta jawabannya dan alasan singkat.",
+      "timer": ${menit*60}
+    },
+    "soal": [
+      { "question": "Teks pertanyaan 1", "options": { ${opsiContoh} }, "answer": "${huruf[0]}" }
+    ]
+  }
+}
+
+Isi array "soal" dengan ${n} soal lengkap.`;
+}
+function renderPromptAI(){if($('aiPrompt'))$('aiPrompt').value=buatPromptAI()}
+async function salinPromptAI(){
+  const t=buatPromptAI();$('aiPrompt').value=t;
+  let ok=false;
+  try{await navigator.clipboard.writeText(t);ok=true}catch{}
+  if(!ok){const ta=$('aiPrompt');ta.focus();ta.select();try{ok=document.execCommand('copy')}catch{}}
+  showToast(ok?'📋 Prompt tersalin. Paste ke AI, lalu paste balasan JSON-nya ke ➕ Tambah Soal.':'⚠ Gagal menyalin otomatis — blok teks prompt lalu salin manual (Ctrl+C).');
+}
+
+// ═══════════════════════════════════════════
+// INIT — tes selalu terbuka
+// ═══════════════════════════════════════════
+async function loadFragment(url,containerId){
+  try{const res=await fetch(url+'?v='+Date.now());if(!res.ok)throw new Error('HTTP '+res.status);$(containerId).innerHTML=await res.text()}
+  catch(e){console.error('[FRAGMENT]',url,e);$(containerId).innerHTML='<p style="color:var(--danger);padding:16px;text-align:center">⚠ Gagal memuat form biodata. Coba muat ulang halaman.</p>'}
+}
+window.onload=async()=>{
+  initAdminBar();
+  sl('Memuat halaman...');
+  await loadFragment(CONFIG.fragment.base+CONFIG.fragment.biodataFile,'biodataContainer');
+  const tok=localStorage.getItem('token');
+  if(tok){
+    try{
+      sl('Memeriksa sesi...');
+      const res=await aF(`${API_R}?table=${TBL}&x_01_eq=${encodeURIComponent(tok)}`,{headers:{'X-Custom-Auth':AUTH}});
+      if(res.success&&res.count){
+        cu=res.data[0];localStorage.setItem('db_id',String(cu.id_x));
+        await failoverIsiDariBackupLokal(tok);
+        let bio={};try{bio=JSON.parse(cu.x_02||'{}')}catch{}
+        if(bio.nama){
+          vMap={};try{const v=JSON.parse(cu.x_09||'{}');Object.entries(v).forEach(([k,n])=>{if(/^[a-zA-Z0-9_]+$/.test(k))vMap[k]=parseInt(n)||0})}catch{}
+          simpanCuBak();await siapkanDaftar();
+          if(restoreActive()){hl();return}
+          await showDash();return;
+        }
+      }
+      localStorage.clear();
+    }catch(e){console.warn('[INIT]',e)}
+  }
+  hl();ss('screenDaftar');
+};
+</script>
+</body>
+</html>
