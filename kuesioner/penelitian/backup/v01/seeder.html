@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Seeder Penelitian – Lidan Form</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:#f1f5f9;color:#1e293b;padding:20px 12px}
+.card{background:#fff;border-radius:14px;box-shadow:0 4px 20px rgba(0,0,0,.07);padding:22px;max-width:760px;margin:0 auto 16px}
+h1{font-size:1.3em;color:#2563eb;margin-bottom:4px}
+h2{font-size:1em;margin-bottom:10px}
+p{font-size:.86em;color:#64748b;line-height:1.6}
+label{display:block;font-size:.8em;font-weight:600;color:#64748b;margin:10px 0 4px}
+input{width:100%;padding:9px 12px;border:2px solid #e2e8f0;border-radius:8px;font:inherit;font-size:.9em}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+table{width:100%;border-collapse:collapse;font-size:.86em}
+td,th{padding:4px;text-align:left}
+button{padding:10px 18px;border:0;border-radius:8px;font:inherit;font-weight:700;font-size:.88em;cursor:pointer;background:#2563eb;color:#fff;margin:6px 6px 0 0}
+button.hijau{background:#16a34a}button.merah{background:#dc2626}
+button:disabled{opacity:.45;cursor:not-allowed}
+#log{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:14px;font:12px/1.6 'Courier New',monospace;height:240px;overflow:auto;white-space:pre-wrap}
+</style>
+</head>
+<body>
+
+<div class="card">
+  <h1>Seeder Data Dummy Penelitian</h1>
+  <p>Mengisi tabel <b>soal_penelitian</b> dan <b>jawaban_penelitian</b>. Data dummy ditandai agar bisa dihapus tanpa menyentuh data lain.</p>
+  <label>Alamat API</label>
+  <input id="api" value="https://lidan-co-id.pages.dev/api/contacts_filter_dinamis7">
+  <div class="row">
+    <div><label>Kode pasangan (kosong = dibuat baru)</label><input id="paket" value=""></div>
+    <div><label>Folder soal (x_02)</label><input id="folder" value="who2"></div>
+    <div><label>Jumlah responden</label><input id="jumlah" type="number" value="120" min="1" max="1000"></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Kuesioner</h2>
+  <table>
+    <thead><tr><th>Contoh butir</th><th>Kode soal (kosong = baru)</th><th>Judul</th><th>Peran (dummy)</th><th>Butir lemah</th></tr></thead>
+    <tbody id="daftar">
+      <tr data-contoh="motivasi"><td>motivasi</td><td><input class="kode"></td><td><input class="judul" value="Motivasi Kerja"></td><td><input class="peran" value="X1"></td><td><input class="lemah" value="4,9"></td></tr>
+      <tr data-contoh="disiplin"><td>disiplin</td><td><input class="kode"></td><td><input class="judul" value="Disiplin Kerja"></td><td><input class="peran" value="X2"></td><td><input class="lemah" value="3,8"></td></tr>
+      <tr data-contoh="kinerja"><td>kinerja</td><td><input class="kode"></td><td><input class="judul" value="Kinerja Karyawan"></td><td><input class="peran" value="Y"></td><td><input class="lemah" value="6,10"></td></tr>
+    </tbody>
+  </table>
+  <p>Untuk memakai ulang soal, tempel kode soalnya (lihat tombol "Lihat Soal Tersimpan"). Soal itu tidak diubah. Peran dan butir lemah hanya memengaruhi jawaban dummy; peran untuk analisa diatur di halaman analisa.</p>
+</div>
+
+<div class="card">
+  <button id="bSoal">1. Simpan Soal</button>
+  <button id="bJawab" class="hijau">2. Isi Jawaban Dummy</button>
+  <button id="bHapus" class="merah">Hapus Dummy</button>
+  <button id="bLihat">Lihat Soal Tersimpan</button>
+  <div id="log" style="margin-top:14px"></div>
+</div>
+
+<script>
+const AUTH = 'admin';
+const T_SOAL = 'soal_penelitian', T_JAWAB = 'jawaban_penelitian', T_ANALISA = 'analisa_penelitian';
+const $ = id => document.getElementById(id);
+const log = m => { $('log').textContent += m + '\n'; $('log').scrollTop = 1e9; };
+
+// ── Butir contoh (semua positif) ──
+const BUTIR = {
+  motivasi: ['Saya bersemangat menyelesaikan pekerjaan saya.','Saya berusaha menuntaskan tugas yang diberikan.','Saya ingin terus meningkatkan kemampuan kerja.','Saya merasa tertantang dengan target yang tinggi.','Saya bangga jika pekerjaan saya selesai dengan baik.','Saya bersedia membantu rekan saat pekerjaan menumpuk.','Saya mencari cara baru agar pekerjaan lebih efektif.','Saya terdorong bekerja lebih baik setelah mendapat apresiasi.','Saya memiliki tujuan karier yang jelas.','Saya menikmati pekerjaan yang saya lakukan.'],
+  disiplin: ['Saya datang ke tempat kerja tepat waktu.','Saya pulang sesuai jam kerja yang ditetapkan.','Saya mematuhi peraturan perusahaan.','Saya menggunakan perlengkapan kerja dengan hati-hati.','Saya menyelesaikan tugas sebelum tenggat waktu.','Saya memberi kabar jika berhalangan hadir.','Saya menggunakan jam kerja untuk urusan pekerjaan.','Saya berpakaian sesuai ketentuan.','Saya mengikuti prosedur kerja yang berlaku.','Saya bertanggung jawab atas kesalahan saya.'],
+  kinerja: ['Hasil kerja saya sesuai target.','Kualitas pekerjaan saya memenuhi standar.','Saya teliti dalam mengerjakan tugas.','Saya mampu menyelesaikan banyak tugas sesuai kebutuhan.','Saya menyelesaikan pekerjaan secara efisien.','Saya mampu bekerja sama dalam tim.','Saya mampu mengambil inisiatif saat diperlukan.','Atasan dapat mengandalkan hasil pekerjaan saya.','Saya jarang mengulang pekerjaan karena kesalahan.','Saya mampu mengatasi kendala dalam pekerjaan.']
+};
+const OPSI = { A:'Sangat Tidak Setuju', B:'Tidak Setuju', C:'Netral', D:'Setuju', E:'Sangat Setuju' };
+
+// ── API ──
+const url = (tabel, extra='') => `${$('api').value.trim()}?table=${tabel}${extra}`;
+async function req(u, opt={}) {
+  const r = await fetch(u, { ...opt, headers: { 'Content-Type':'application/json', 'X-Custom-Auth':AUTH } });
+  return r.json();
+}
+// Ambil semua baris (API maksimal 500 per panggilan). Tabel belum ada = kosong.
+async function ambilSemua(tabel, filter) {
+  const hasil = [];
+  for (let offset = 0;; offset += 500) {
+    const d = await req(url(tabel, `${filter}&limit=500&offset=${offset}`));
+    if (!d.success) {
+      if (/no such table/i.test(d.error || '')) return [];
+      throw new Error(d.error || d.message || 'Gagal membaca ' + tabel);
+    }
+    hasil.push(...d.data);
+    if (d.data.length < 500) return hasil;
+  }
+}
+
+function konfigurasi() {
+  const paket = $('paket').value.trim();
+  if (paket && !/^[a-zA-Z0-9]+$/.test(paket)) throw new Error('Kode pasangan hanya boleh huruf dan angka.');
+  const list = [...$('daftar').rows].map(tr => {
+    const v = c => tr.querySelector('.' + c).value.trim();
+    return { tr, contoh:tr.dataset.contoh, kode:v('kode'), judul:v('judul'), peran:v('peran'),
+             lemah:v('lemah').split(',').map(Number).filter(Boolean) };
+  });
+  return { paket, list };
+}
+
+// Kode unik: hanya huruf dan angka, tanpa karakter yang mirip (0/O, 1/I)
+function kodeBaru(awalan) {
+  const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return awalan + [...crypto.getRandomValues(new Uint8Array(8))].map(x => c[x % c.length]).join('');
+}
+async function kodeUnik(awalan, tabel, akhiran = '') {
+  for (;;) {
+    const k = kodeBaru(awalan);
+    if (!(await ambilSemua(tabel, `&x_01_eq=${k}${akhiran}`)).length) return k;
+  }
+}
+const terbaru = rows => rows.sort((a,b) => b.id_x - a.id_x)[0];
+const cariSoal = async kode => terbaru(await ambilSemua(T_SOAL, `&x_01_eq=${encodeURIComponent(kode + '.txt')}`));
+const kodeDari = r => r.x_01.replace(/\.txt$/i, '');
+const cariPasangan = async kode => terbaru(await ambilSemua(T_ANALISA, `&x_01_eq=${encodeURIComponent(kode)}`));
+
+// Kode pasangan di jawaban ada di x_20. x_03 ikut dicek supaya dummy versi lama tetap bisa dihapus.
+async function jawabanPasangan(paket) {
+  const f = encodeURIComponent(paket);
+  const semua = [...await ambilSemua(T_JAWAB, `&x_20_eq=${f}`), ...await ambilSemua(T_JAWAB, `&x_03_eq=${f}`)];
+  return [...new Map(semua.map(r => [r.id_x, r])).values()];
+}
+
+// Isian form diingat di browser ini, supaya kode soal tidak hilang saat halaman dimuat ulang
+const SIMPANAN = 'seeder_penelitian';
+const isian = () => [$('paket'), ...$('daftar').querySelectorAll('input')];
+function ingat() { try { localStorage.setItem(SIMPANAN, JSON.stringify(isian().map(i => i.value))); } catch {} }
+try { const v = JSON.parse(localStorage.getItem(SIMPANAN)); if (v) isian().forEach((i, n) => i.value = v[n] ?? i.value); } catch {}
+
+// ── 1. SOAL ──
+async function isiSoal() {
+  const { paket, list } = konfigurasi();
+  if (paket && (await jawabanPasangan(paket)).length)
+    throw new Error('Kode pasangan ini sudah punya jawaban, susunan soalnya tidak boleh diubah. Kosongkan kode pasangan untuk membuat yang baru.');
+
+  for (const k of list) {
+    if (k.kode) {
+      if (!await cariSoal(k.kode)) throw new Error(`Kode soal ${k.kode} tidak ditemukan.`);
+      log(`✓ ${k.kode} dipakai ulang (${k.peran})`);
+      continue;
+    }
+    const butir = BUTIR[k.contoh];
+    const soal = {
+      title:k.judul, desc:'Kuesioner penelitian',
+      instructions:'Pilih satu jawaban yang paling sesuai dengan diri Anda.',
+      saveField:'x_07', tipe:'likert',
+      questions: butir.map((t,i) => ({ question:`${i+1}. ${t}`, options:OPSI }))
+    };
+    const kode = await kodeUnik(k.contoh + '_', T_SOAL, '.txt');
+    const res = await req(url(T_SOAL), { method:'POST',
+      body:JSON.stringify({ x_01:kode + '.txt', x_02:$('folder').value.trim(), x_03:JSON.stringify(soal), x_05:'DUMMY' }) });
+    if (!res.success) throw new Error(res.error || res.message);
+    k.tr.querySelector('.kode').value = k.kode = kode;
+    log(`✓ Soal ${k.judul} → ${kode}`);
+  }
+  if (new Set(list.map(k => k.kode)).size !== list.length) throw new Error('Satu soal tidak boleh dipakai dua kali dalam pasangan yang sama.');
+
+  // Kode pasangan cukup dibuat di sini; nanti tersimpan di x_20 jawaban
+  const kodePaket = paket || await kodePasanganBaru();
+  $('paket').value = kodePaket;
+  log(`✓ Kode pasangan: ${kodePaket}`);
+  log(`  Untuk alat_tes → x_01: ${kodePaket} | x_02: ${list.map(k => 'who:' + k.kode).join('|')}`);
+}
+async function kodePasanganBaru() {
+  for (;;) {
+    const k = kodeBaru('PSG');
+    if (!(await jawabanPasangan(k)).length && !await cariPasangan(k)) return k;
+  }
+}
+
+async function lihatSoal() {
+  const rows = await ambilSemua(T_SOAL, '');
+  if (!rows.length) return log('Belum ada soal.');
+  rows.sort((a,b) => a.id_x - b.id_x).forEach(r => {
+    let j = {}; try { j = JSON.parse(r.x_03); } catch {}
+    log(`${kodeDari(r)} | folder ${r.x_02} | ${j.title || ''} (${j.questions?.length || 0} butir)`);
+  });
+}
+
+// ── 2. JAWABAN ──
+// Acak dengan benih tetap supaya hasilnya bisa diulang.
+function buatAcak(benih) {
+  return () => {
+    benih = (benih + 0x6D2B79F5) | 0;
+    let t = Math.imul(benih ^ (benih >>> 15), 1 | benih);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+async function isiJawaban() {
+  const { paket, list } = konfigurasi();
+  const n = Math.min(Math.max(parseInt($('jumlah').value) || 0, 1), 1000);
+  if (!paket || list.some(k => !k.kode)) throw new Error('Kode pasangan atau kode soal masih kosong. Klik "Simpan Soal" dulu.');
+  const susunan = [];
+  for (const k of list) {
+    const s = await cariSoal(k.kode);
+    if (!s) throw new Error(`Soal ${k.kode} tidak ditemukan.`);
+    susunan.push({ kode:k.kode, peran:k.peran, jml:JSON.parse(s.x_03).questions.length, lemah:k.lemah });
+  }
+  const lama = await jawabanPasangan(paket);
+  if (lama.some(r => String(r.x_01).startsWith('DUMMY_')))
+    throw new Error('Jawaban dummy pasangan ini sudah ada. Klik "Hapus Dummy" dulu.');
+
+  const acak = buatAcak(2026);
+  const normal = () => Math.sqrt(-2*Math.log(acak() || 1e-9)) * Math.cos(2*Math.PI*acak());
+  const pilih = a => a[Math.floor(acak()*a.length)];
+  const depan = ['Andi','Budi','Citra','Dewi','Eka','Fajar','Gita','Hendra','Indah','Joko','Kiki','Lina','Maya','Nanda','Putra','Rina','Sari','Tono','Wulan','Yuni'];
+  const tgl = new Date().toLocaleDateString('en-CA');
+
+  const rows = [];
+  for (let i = 1; i <= n; i++) {
+    // Sifat laten: kinerja (Y) dipengaruhi variabel sebelumnya (X) agar ada korelasi
+    const laten = [], xs = [];
+    susunan.forEach(k => {
+      let z = normal();
+      if (k.peran.toUpperCase().startsWith('Y') && xs.length) z = 0.75 * xs.reduce((a,b)=>a+b,0)/xs.length + 0.65 * z;
+      else xs.push(z);
+      laten.push(z);
+    });
+    const jawab = {};
+    susunan.forEach((k, j) => {
+      jawab['who_' + k.kode] = Array.from({length:k.jml}, (_, b) => {
+        const skor = k.lemah.includes(b+1)
+          ? 1 + Math.floor(acak()*5)
+          : Math.min(5, Math.max(1, Math.round(3.4 + 0.85*laten[j] + 0.65*normal())));
+        return 'ABCDE'[skor-1];
+      }).join(';') + ';';
+    });
+    const bio = {
+      nama:`${pilih(depan)} (dummy ${i})`, usia:String(20 + Math.floor(acak()*26)),
+      pendidikan:pilih(['SMA','D3','S1','S1','S2']), jenis_kelamin:pilih(['L','P']),
+      telepon:'', tgl_tes:tgl, status:'aktif'
+    };
+    rows.push({ x_01:`DUMMY_${paket}_${String(i).padStart(4,'0')}`, x_02:JSON.stringify(bio), x_07:JSON.stringify(jawab), x_20:paket });
+  }
+
+  for (let i = 0; i < rows.length; i += 40) {
+    const res = await req(url(T_JAWAB, '&action=bulk_insert'), { method:'POST', body:JSON.stringify(rows.slice(i, i+40)) });
+    if (!res.success) throw new Error(res.error || res.message);
+    log(`✓ ${Math.min(i+40, rows.length)} / ${rows.length} responden`);
+  }
+  log(`Selesai. Buka halaman analisa, masukkan kode ${paket}, lalu klik Muat.`);
+}
+
+// ── HAPUS (hanya dummy milik pasangan ini; soal yang dipakai pasangan lain dipertahankan) ──
+async function hapus(tabel, list) {
+  for (let i = 0; i < list.length; i++) {
+    const res = await req(url(tabel, `&id_x=${list[i].id_x}`), { method:'DELETE' });
+    if (!res.success) throw new Error(res.error || res.message);
+    if ((i+1) % 20 === 0 || i === list.length-1) log(`✓ ${tabel}: ${i+1} / ${list.length} dihapus`);
+  }
+}
+async function hapusDummy() {
+  const { paket, list } = konfigurasi();
+  if (!paket) throw new Error('Isi kode pasangan yang mau dihapus.');
+  if (!confirm(`Hapus data dummy pasangan "${paket}", termasuk soal dummy dan hasil analisanya?`)) return;
+  const jawab = await jawabanPasangan(paket);
+  if (jawab.some(r => !String(r.x_01).startsWith('DUMMY_')))
+    throw new Error('Pasangan ini punya jawaban ASLI. Tidak ada yang dihapus.');
+
+  const baca = (t, d) => { try { return JSON.parse(t) ?? d; } catch { return d; } };
+  const soalDiJawaban = rows => rows.flatMap(r => Object.keys(baca(r.x_07, {})).filter(k => k.startsWith('who_')).map(k => k.slice(4)));
+  const soalDiAnalisa = rows => rows.flatMap(r => (baca(r.x_03, {}).kuesioner || []).map(k => k.soal));
+  const analisa = await ambilSemua(T_ANALISA, '');
+  const milik = analisa.filter(r => r.x_01 === paket);
+  const idMilik = new Set(jawab.map(r => r.id_x));
+  const lainnya = (await ambilSemua(T_JAWAB, '')).filter(r => !idMilik.has(r.id_x));
+  const dipakaiLain = new Set([...soalDiJawaban(lainnya), ...soalDiAnalisa(analisa.filter(r => r.x_01 !== paket))]);
+
+  const soal = [];
+  for (const kode of new Set([...soalDiJawaban(jawab), ...soalDiAnalisa(milik), ...list.map(k => k.kode).filter(Boolean)])) {
+    const s = await cariSoal(kode);
+    if (s && s.x_05 === 'DUMMY' && !dipakaiLain.has(kode)) soal.push(s);
+  }
+  await hapus(T_JAWAB, jawab);
+  await hapus(T_SOAL, soal);
+  await hapus(T_ANALISA, milik);
+  const dihapus = new Set(soal.map(kodeDari));
+  [...$('daftar').rows].forEach(tr => { const i = tr.querySelector('.kode'); if (dihapus.has(i.value)) i.value = ''; });
+  $('paket').value = '';
+  log('Selesai.');
+}
+
+for (const [id, fn] of [['bSoal', isiSoal], ['bJawab', isiJawaban], ['bHapus', hapusDummy], ['bLihat', lihatSoal]]) {
+  $(id).onclick = async () => {
+    const tombol = document.querySelectorAll('button');
+    tombol.forEach(b => b.disabled = true);
+    try { await fn(); } catch (e) { log('✗ ' + e.message); }
+    finally { ingat(); tombol.forEach(b => b.disabled = false); }
+  };
+}
+</script>
+</body>
+</html>

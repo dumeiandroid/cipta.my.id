@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pembanding Hasil Angka – Analisa Penelitian</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:#f1f5f9;color:#1e293b;padding:20px 12px}
+.card{background:#fff;border-radius:14px;box-shadow:0 4px 20px rgba(0,0,0,.07);padding:22px;max-width:1000px;margin:0 auto 16px}
+h1{font-size:1.3em;color:#2563eb;margin-bottom:4px}
+h2{font-size:1.05em;color:#2563eb;margin-bottom:10px}
+h3{font-size:.9em;margin:14px 0 6px}
+p,small{font-size:.84em;color:#64748b;line-height:1.6}
+input{width:100%;padding:9px 12px;border:2px solid #e2e8f0;border-radius:8px;font:inherit;font-size:.9em;margin:6px 0 10px}
+button{padding:9px 16px;border:0;border-radius:8px;font:inherit;font-weight:700;font-size:.85em;cursor:pointer;background:#2563eb;color:#fff;margin:8px 6px 0 0}
+button.abu{background:#64748b}button.hijau{background:#16a34a}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.82em;margin-bottom:6px}
+th,td{border:1px solid #e2e8f0;padding:5px 8px;text-align:left}
+th{background:#2563eb;color:#fff}
+td.n,th.n{text-align:right}
+#isiDaftar tr[data-kode]{cursor:pointer}#isiDaftar tr[data-kode]:hover{background:#eff6ff}
+details{border:1px solid #e2e8f0;border-radius:10px;margin:10px 0;padding:0 12px}
+summary{cursor:pointer;font-weight:700;color:#2563eb;padding:10px 0}
+h3.g{color:#2563eb;border-bottom:1px solid #e2e8f0;padding-bottom:3px}.salah{color:#dc2626;font-weight:700}.benar{color:#16a34a;font-weight:700}
+.hidden{display:none}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 6px;border-bottom:2px solid #e2e8f0;padding-bottom:8px}
+.tabs button{background:#e2e8f0;color:#334155;margin:0}.tabs button.on{background:#2563eb;color:#fff}
+.catatan{border-left:4px solid #2563eb;background:#eff6ff;border-radius:8px;padding:10px 14px;margin:12px 0;font-size:.85em;line-height:1.6}
+.catatan ul{margin:6px 0 6px 18px}
+.pdf .catatan{border-left:3px solid #2563eb;padding:6px 10px}
+.pdf{font-family:Arial,sans-serif;width:900px;padding:8px}
+.pdf h3{font-size:13px;color:#2563eb;margin:12px 0 6px;border-bottom:2px solid #2563eb;padding-bottom:3px}
+.pdf table{font-size:10.5px}.pdf tr{page-break-inside:avoid}
+</style>
+</head>
+<body>
+
+<div class="card" id="cardDaftar">
+  <h2>Penelitian yang Sudah Dibuat</h2>
+  <input id="cari" placeholder="Cari judul atau kode">
+  <details><summary>Alamat API &amp; muat ulang</summary><input id="api" value="https://lidan-co-id.pages.dev/api/contacts_filter_dinamis7"><button id="bMuat">Muat Daftar</button></details>
+  <p id="pesan"></p>
+  <div id="isiDaftar"></div>
+</div>
+
+<div class="card hidden" id="cardDetail">
+  <button class="abu" id="bKembali">← Kembali ke daftar</button>
+  <button id="bBuka" class="abu">Buka / Tutup Semua</button>
+  <button id="bPdf" class="hijau">Unduh PDF (tab yang terbuka)</button>
+  <button id="bSps" class="hijau hidden">Unduh Syntax SPSS (.sps)</button>
+  <div class="tabs" id="tabs">
+    <button data-t="1" class="on">1. Replika SPSS</button>
+    <button data-t="2">2. Rumus aplikasi, format SPSS</button>
+    <button data-t="3">3. Hasil yang dipakai</button>
+  </div>
+  <div id="isi1"></div><div id="isi2" class="hidden"></div><div id="isi3" class="hidden"></div>
+</div>
+
+<script>
+const AUTH = 'admin', TABEL = 'analisa_penelitian';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const J = (s, d) => { try { return JSON.parse(s) ?? d; } catch { return d; } };
+const STATUS = { baru:'Belum diolah', uji_coba:'Uji coba', terkunci:'Butir terkunci', utama:'Selesai diolah' };
+let daftar = [];
+
+// ═══ Statistik dasar (ditulis ulang, tidak memakai kode aplikasi utama) ═══
+const sum = a => a.reduce((x, y) => x + y, 0), mean = a => sum(a) / a.length;
+const vr = a => { const m = mean(a); return sum(a.map(v => (v - m) ** 2)) / (a.length - 1); };
+const sd = a => Math.sqrt(vr(a));
+function lg(x) {
+  const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+  let y = x, t = x + 5.5; t -= (x + .5) * Math.log(t); let s = 1.000000000190015;
+  for (const k of c) s += k / ++y;
+  return -t + Math.log(2.5066282746310005 * s / x);
+}
+function bcf(a, b, x) {
+  const T = 1e-30; let c = 1, d = 1 - (a + b) * x / (a + 1); if (Math.abs(d) < T) d = T; d = 1 / d; let h = d;
+  for (let m = 1; m <= 300; m++) {
+    const m2 = 2 * m; let aa = m * (b - m) * x / ((a - 1 + m2) * (a + m2));
+    d = 1 + aa * d; if (Math.abs(d) < T) d = T; c = 1 + aa / c; if (Math.abs(c) < T) c = T; d = 1 / d; h *= d * c;
+    aa = -(a + m) * (a + b + m) * x / ((a + m2) * (a + 1 + m2));
+    d = 1 + aa * d; if (Math.abs(d) < T) d = T; c = 1 + aa / c; if (Math.abs(c) < T) c = T; d = 1 / d;
+    const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-14) break;
+  }
+  return h;
+}
+function bI(a, b, x) {
+  if (x <= 0) return 0; if (x >= 1) return 1;
+  const bt = Math.exp(lg(a + b) - lg(a) - lg(b) + a * Math.log(x) + b * Math.log(1 - x));
+  return x < (a + 1) / (a + b + 2) ? bt * bcf(a, b, x) / a : 1 - bt * bcf(b, a, 1 - x) / b;
+}
+const pT = (t, df) => bI(df / 2, .5, df / (df + t * t));            // dua sisi
+const pF = (F, d1, d2) => bI(d2 / 2, d1 / 2, d2 / (d2 + d1 * F));
+const tKrit = df => { let lo = 0, hi = 60; for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; pT(m, df) > .05 ? lo = m : hi = m; } return (lo + hi) / 2; };
+function erfc(x) {
+  const z = Math.abs(x), t = 1 / (1 + .5 * z);
+  const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (.37409196 + t * (.09678418 + t * (-.18628806 + t * (.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-.82215223 + t * .17087277)))))))));
+  return x >= 0 ? r : 2 - r;
+}
+const Phi = z => .5 * erfc(-z / Math.SQRT2);
+function qn(p) {
+  const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239], b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572],
+    c = [-.007784894002430293, -.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783], e = [.007784695709041462, .3224671290700398, 2.445134137142996, 3.754408661907416];
+  const tail = q => (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((e[0] * q + e[1]) * q + e[2]) * q + e[3]) * q + 1);
+  if (p < .02425) return tail(Math.sqrt(-2 * Math.log(p)));
+  if (p > 1 - .02425) return -tail(Math.sqrt(-2 * Math.log(1 - p)));
+  const q = p - .5, r = q * q;
+  return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+}
+function sw(x) {                                    // Shapiro-Wilk (Royston), n 4..5000
+  const n = x.length, so = [...x].sort((a, b) => a - b), m = so.map((_, i) => qn((i + 1 - .375) / (n + .25))), mm = sum(m.map(v => v * v)), u = 1 / Math.sqrt(n);
+  const P = (c, t) => c.reduce((s, k, i) => s + k * t ** i, 0), a = Array(n).fill(0);
+  const an = P([0, .221157, -.147981, -2.07119, 4.434685, -2.706056], u) + m[n - 1] / Math.sqrt(mm);
+  if (n > 5) {
+    const a2 = P([0, .042981, -.293762, -1.752461, 5.682633, -3.582633], u) + m[n - 2] / Math.sqrt(mm), phi = (mm - 2 * m[n - 1] ** 2 - 2 * m[n - 2] ** 2) / (1 - 2 * an * an - 2 * a2 * a2);
+    for (let i = 2; i < n - 2; i++) a[i] = m[i] / Math.sqrt(phi); a[n - 1] = an; a[n - 2] = a2; a[0] = -an; a[1] = -a2;
+  } else { const phi = (mm - 2 * m[n - 1] ** 2) / (1 - 2 * an * an); for (let i = 1; i < n - 1; i++) a[i] = m[i] / Math.sqrt(phi); a[n - 1] = an; a[0] = -an; }
+  const mx = mean(so), W = sum(a.map((v, i) => v * so[i])) ** 2 / sum(so.map(v => (v - mx) ** 2)), ly = Math.log(1 - W);
+  let zz;
+  if (n >= 12) { const l = Math.log(n); zz = (ly - (-1.5861 - .31082 * l - .083751 * l * l + .0038915 * l ** 3)) / Math.exp(-.4803 - .082676 * l + .0030302 * l * l); }
+  else { const g = -2.273 + .459 * n; if (ly >= g) return { W, p: 1e-19 }; zz = (-Math.log(g - ly) - (.544 - .39978 * n + .025054 * n * n - .0006714 * n ** 3)) / Math.exp(1.3822 - .77857 * n + .062767 * n * n - .0020322 * n ** 3); }
+  return { W, p: 1 - Phi(zz) };
+}
+
+function lil(x) {                                   // Kolmogorov-Smirnov Lilliefors, Sig. pendekatan Dallal-Wilkinson
+  const n = x.length, m = mean(x), s = sd(x), z = [...x].sort((a, b) => a - b).map(v => Phi((v - m) / s));
+  let D = 0; z.forEach((q, i) => { D = Math.max(D, (i + 1) / n - q, q - i / n); });
+  let Kd = D, nd = n; if (n > 100) { Kd = D * (n / 100) ** .49; nd = 100; }
+  let p = Math.exp(-7.01256 * Kd * Kd * (nd + 2.78019) + 2.99587 * Kd * Math.sqrt(nd + 2.78019) - .122119 + .974598 / Math.sqrt(nd) + 1.67997 / nd);
+  if (p > .1) {
+    const K = (Math.sqrt(n) - .01 + .85 / Math.sqrt(n)) * D;
+    p = K <= .302 ? 1 : K <= .5 ? 2.76773 - 19.828315 * K + 80.709644 * K ** 2 - 138.55152 * K ** 3 + 81.218052 * K ** 4
+      : K <= .9 ? -4.901232 + 40.662806 * K - 97.490286 * K ** 2 + 94.029866 * K ** 3 - 32.355711 * K ** 4
+      : K <= 1.31 ? 6.198765 - 19.558097 * K + 23.186922 * K ** 2 - 12.234627 * K ** 3 + 2.423045 * K ** 4 : 0;
+  }
+  return { D, p: Math.min(1, p) };
+}
+function inv(M) {
+  const n = M.length, A = M.map((r, i) => [...r, ...Array.from({ length: n }, (_, j) => +(i === j))]);
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    if (Math.abs(A[p][c]) < 1e-12) return null;
+    [A[c], A[p]] = [A[p], A[c]]; const d = A[c][c]; A[c] = A[c].map(v => v / d);
+    for (let r = 0; r < n; r++) if (r !== c) { const g = A[r][c]; A[r] = A[r].map((v, j) => v - g * A[c][j]); }
+  }
+  return A.map(r => r.slice(n));
+}
+function ols(xs, y) {
+  const n = y.length, k = xs.length, df = n - k - 1;
+  const X = y.map((_, i) => [1, ...xs.map(c => c[i])]);
+  const iv = inv(X[0].map((_, a) => X[0].map((_, b) => sum(X.map(r => r[a] * r[b])))));
+  if (!iv || df < 1) return null;
+  const Xy = X[0].map((_, a) => sum(X.map((r, i) => r[a] * y[i])));
+  const b = iv.map(r => sum(r.map((v, j) => v * Xy[j])));
+  const e = y.map((v, i) => v - sum(X[i].map((x, j) => x * b[j])));
+  const sse = sum(e.map(v => v * v)), my = mean(y), sst = sum(y.map(v => (v - my) ** 2)), ssr = sst - sse, mse = sse / df, F = ssr / k / mse;
+  const koef = b.map((bj, j) => { const se = Math.sqrt(mse * iv[j][j]); return { b: bj, se, t: bj / se, p: pT(bj / se, df) }; });
+  const r2 = ssr / sst;
+  return { n, k, df, sse, ssr, sst, r2, adj: 1 - (1 - r2) * (n - 1) / df, see: Math.sqrt(mse), F, p: pF(F, k, df), koef, e };
+}
+const cor = (x, y) => { const mx = mean(x), my = mean(y); let a = 0, b = 0, c = 0; x.forEach((v, i) => { a += (v - mx) * (y[i] - my); b += (v - mx) ** 2; c += (y[i] - my) ** 2; }); return a / Math.sqrt(b * c); };
+const pCor = (r, n) => Math.abs(r) >= 1 ? 0 : pT(r * Math.sqrt((n - 2) / (1 - r * r)), n - 2);
+function alpha(m) { const k = m[0].length; if (k < 2) return NaN; return k / (k - 1) * (1 - sum(m[0].map((_, j) => vr(m.map(r => r[j])))) / vr(m.map(r => sum(r)))); }
+function ex(a) {                                    // setara SPSS Explore > Descriptives
+  const n = a.length, m = mean(a), v = vr(a), s = Math.sqrt(v), so = [...a].sort((p, q) => p - q), se = s / Math.sqrt(n), tc = tKrit(n - 1);
+  const r = .05 * n, mm = Math.floor(r), fr = r - mm;
+  const tm = (sum(so.slice(mm, n - mm)) - fr * (so[mm] + so[n - mm - 1])) / (n - 2 * r);
+  const q = p => { const pos = (n + 1) * p, k = Math.floor(pos), g = pos - k, lo = so[Math.max(k - 1, 0)], hi = so[Math.min(k, n - 1)]; return lo + g * (hi - lo); };
+  const m3 = sum(a.map(x => (x - m) ** 3)), m4 = sum(a.map(x => (x - m) ** 4));
+  const sk = n / ((n - 1) * (n - 2)) * m3 / s ** 3;
+  const ku = n * (n + 1) / ((n - 1) * (n - 2) * (n - 3)) * m4 / s ** 4 - 3 * (n - 1) ** 2 / ((n - 2) * (n - 3));
+  const ses = Math.sqrt(6 * n * (n - 1) / ((n - 2) * (n + 1) * (n + 3)));
+  return { m, se, lo: m - tc * se, hi: m + tc * se, tm, med: q(.5), v, s, min: so[0], max: so[n - 1], rg: so[n - 1] - so[0], iqr: q(.75) - q(.25), sk, ses, ku, kus: 2 * ses * Math.sqrt((n * n - 1) / ((n - 3) * (n + 5))) };
+}
+function lin(x, y) {                                // SPSS Means > Linearity
+  const n = y.length, my = mean(y), g = {}; x.forEach((v, i) => (g[v] ??= []).push(y[i]));
+  const G = Object.values(g), sst = sum(y.map(v => (v - my) ** 2)), ssw = sum(G.map(a => { const m = mean(a); return sum(a.map(v => (v - m) ** 2)); })), ssb = sst - ssw;
+  const r = cor(x, y), sl = r * r * sst, sdv = ssb - sl, dfb = G.length - 1, dfw = n - G.length, dfd = dfb - 1, msw = ssw / dfw;
+  const baris = (nm, ss, df) => [nm, ss, df, ss / df, ss / df / msw, pF(ss / df / msw, df, dfw)];
+  return { rows: [baris('Between Groups (Combined)', ssb, dfb), baris('Linearity', sl, 1), baris('Deviation from Linearity', sdv, dfd), ['Within Groups', ssw, dfw, msw], ['Total', sst, n - 1]],
+    r, r2: r * r, eta: Math.sqrt(ssb / sst), eta2: ssb / sst };
+}
+
+// ═══ Rakit data dari satu baris tabel analisa_penelitian ═══
+const HURUF = 'ABCDEFGHIJ';
+const z = (v, k = 3) => v == null || !isFinite(v) ? '' : v.toFixed(k).replace(/^(-?)0\./, '$1.');   // gaya SPSS: .838
+const sg = p => p == null || isNaN(p) ? '' : p < 0.0005 ? '.000' : z(p);
+const M = (k, rows, idx) => rows.map(r => idx.map(i => { const v = r.v[k.kode][i]; return k.rev.includes(i) && v ? k.opsi + 1 - v : v; }));
+function siapkan(row) {
+  const cfg = J(row.x_03, {}), k7 = J(row.x_07, null), raw = J(row.x_13, null);
+  if (!raw) throw new Error('Kolom x_13 kosong (masih "Jawaban (langsung)"). Buka dulu di aplikasi utama supaya datanya disalin.');
+  if (!k7) throw new Error('Butir belum dikunci (x_07 kosong), jadi butir yang dipakai belum diketahui.');
+  let kues, resp, bio;
+  if (cfg.sumber === 'excel') {
+    bio = cfg.biodata;
+    kues = cfg.kuesioner.map(k => ({ kode: k.soal, judul: k.judul, peran: k.peran, n: k.butir.length, opsi: k.opsi || 5, rev: k.balik || [], teks: k.butir }));
+    resp = raw.map((d, i) => ({ id: i + 1, bio: Object.fromEntries(bio.map((b, j) => [b.kunci, d.b[j]])),
+      v: Object.fromEntries(kues.map((k, j) => [k.kode, [...d.j[j]].map(c => parseInt(c, 11))])) }));
+  } else {
+    bio = [{ kunci: 'jenis_kelamin', nama: 'Jenis kelamin', jenis: 'kategori' }, { kunci: 'usia', nama: 'Usia', jenis: 'angka' }, { kunci: 'pendidikan', nama: 'Pendidikan', jenis: 'kategori' }];
+    kues = raw.kues.filter(k => k.tipe === 'likert').map(k => {
+      const o = k.soal[0]?.options || {};
+      return { kode: k.kode, judul: k.judul, peran: k.peran, n: k.n, opsi: Object.keys(o).filter(x => o[x]).length || 5, rev: cfg.balik?.[k.kode] || k.rev || [], teks: k.soal.map(q => q.question || q.text || q.pertanyaan || '') };
+    });
+    resp = raw.resp.map(r => ({ id: r.id, bio: r.bio || {}, v: Object.fromEntries(kues.map(k => [k.kode, r.jawab[k.kode].map(h => HURUF.indexOf(h) + 1)])) }));
+  }
+  const uji = resp.filter(r => r.id <= k7.idTerakhirUji), data = cfg.cara === 'terpakai' ? resp : resp.filter(r => r.id > k7.idTerakhirUji);
+  if (data.length < 4) throw new Error(`Data utama hanya ${data.length} responden.`);
+  const V = kues.map(k => {
+    const pakai = (k7.butir?.[k.kode] || [...Array(k.n).keys()].map(i => i + 1)).map(i => i - 1), v = { ...k, pakai };
+    v.tot = M(v, data, pakai).map(r => sum(r)); v.rb = v.tot.map(t => t / pakai.length);
+    const mn = pakai.length, mx = pakai.length * k.opsi, lb = (mx - mn) / 3;
+    v.kat = { Rendah: 0, Sedang: 0, Tinggi: 0 }; v.tot.forEach(t => v.kat[t < mn + lb ? 'Rendah' : t <= mn + 2 * lb ? 'Sedang' : 'Tinggi']++);
+    return v;
+  });
+  return { cfg, bio, V, uji, data };
+}
+
+// ═══ Tabel ═══
+const tb = (kep, baris) => `<div class="scroll"><table><tr>${kep.map((k, i) => `<th class="${i ? 'n' : ''}">${k}</th>`).join('')}</tr>${baris.map(r => `<tr>${r.map((c, i) => `<td class="${i ? 'n' : ''}">${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+const T = (judul, kep, baris) => `<h3>${judul}</h3>` + tb(kep, baris);
+const sec = (judul, isi) => `<details open><summary>${judul}</summary>${isi}</details>`;
+const cps = n => T('Case Processing Summary', ['', 'N', '%'], [['Valid', n, '100.0'], ['Excluded', 0, '.0'], ['Total', n, '100.0']]);
+const lab = (k, i) => `${esc(k.peran)}_${i + 1}${k.teks?.[i] ? ' ' + esc(k.teks[i]) : ''}${k.rev.includes(i) ? ' [dibalik]' : ''}`;
+function rel(k, rows, idx, judul, item) {
+  const m = M(k, rows, idx), tot = m.map(r => sum(r));
+  let h = `<h3>${judul}</h3>` + cps(rows.length) + T('Reliability Statistics', ["Cronbach's Alpha", 'N of Items'], [[z(alpha(m)), idx.length]]);
+  if (item) h += T('Item-Total Statistics', ['Butir', 'Scale Mean if Item Deleted', 'Scale Variance if Item Deleted', 'Corrected Item-Total Correlation', "Cronbach's Alpha if Item Deleted"],
+    idx.map((i, j) => { const col = m.map(r => r[j]), rest = tot.map((t, q) => t - col[q]); return [lab(k, i), z(mean(rest), 4), z(vr(rest), 3), z(cor(col, rest)), z(alpha(m.map(r => r.filter((_, q) => q !== j))))]; }));
+  return h;
+}
+function explore(vars) {                                // vars = [[nama, larik]]
+  const rows = [], nr = [];
+  vars.forEach(([k, a]) => {
+    const e = ex(a);
+    [['Mean', z(e.m, 4), z(e.se, 5)], ['95% CI for Mean: Lower Bound', z(e.lo, 4), ''], ['95% CI for Mean: Upper Bound', z(e.hi, 4), ''], ['5% Trimmed Mean', z(e.tm, 4), ''], ['Median', z(e.med, 4), ''],
+     ['Variance', z(e.v, 3), ''], ['Std. Deviation', z(e.s, 5), ''], ['Minimum', z(e.min, 2), ''], ['Maximum', z(e.max, 2), ''], ['Range', z(e.rg, 2), ''], ['Interquartile Range', z(e.iqr, 2), ''],
+     ['Skewness', z(e.sk), z(e.ses)], ['Kurtosis', z(e.ku), z(e.kus)]].forEach((r, i) => rows.push([i ? '' : k, ...r]));
+    const l = lil(a), w = sw(a); nr.push([k, z(l.D), a.length, sg(l.p), z(w.W), a.length, sg(w.p)]);
+  });
+  return T('Case Processing Summary', ['', 'Valid N', 'Valid %', 'Missing N', 'Missing %', 'Total N', 'Total %'], vars.map(([k, a]) => [k, a.length, '100.0%', 0, '0.0%', a.length, '100.0%']))
+    + T('Descriptives', ['', '', 'Statistic', 'Std. Error'], rows)
+    + T('Tests of Normality (Sig. K-S pendekatan Dallal–Wilkinson; SPSS menulis .200* untuk Sig. besar)', ['', 'K-S Statistic', 'df', 'Sig.', 'Shapiro-Wilk Statistic', 'df', 'Sig.'], nr);
+}
+const koefTabel = (m, nama, extra) => tb(['', 'B', 'Std. Error', 'Beta', 't', 'Sig.', ...(extra ? ['Tolerance', 'VIF'] : [])], m.map(r => r.map((c, i) => i ? c : esc(c))));
+function modelReg(m, ys, nama, xs) {                    // Model Summary + ANOVA + Coefficients
+  const sdy = sd(ys), vif = xs.length === 1 ? [1] : (() => { const R = inv(xs.map(a => xs.map(b => cor(a, b)))); return xs.map((_, i) => R?.[i][i]); })();
+  return T('Model Summary', ['R', 'R Square', 'Adjusted R Square', 'Std. Error of the Estimate'], [[z(Math.sqrt(m.r2)), z(m.r2), z(m.adj), z(m.see, 5)]])
+    + T('ANOVA', ['', 'Sum of Squares', 'df', 'Mean Square', 'F', 'Sig.'], [['Regression', z(m.ssr), m.k, z(m.ssr / m.k), z(m.F), sg(m.p)], ['Residual', z(m.sse), m.df, z(m.sse / m.df), '', ''], ['Total', z(m.sst), m.n - 1, '', '', '']])
+    + `<h3>Coefficients</h3>` + koefTabel([['(Constant)', z(m.koef[0].b), z(m.koef[0].se), '', z(m.koef[0].t), sg(m.koef[0].p), ...(vif ? ['', ''] : [])],
+      ...nama.map((nm, i) => { const k = m.koef[i + 1]; return [nm, z(k.b), z(k.se), z(k.b * sd(xs[i]) / sdy), z(k.t), sg(k.p), ...(vif ? [z(1 / vif[i]), z(vif[i])] : [])]; })], nama, !!vif);
+}
+
+function laporan1(ctx, row) {
+  const { cfg, bio, V, uji, data } = ctx, n = data.length, nu = uji.length;
+  const head = `<h2>${esc(row.x_02 || '(tanpa judul)')}</h2><p>Kode ${esc(row.x_01)} · uji coba ${nu} responden · data penelitian ${n} responden · dihitung ulang dari data mentah (x_13), urutan mengikuti output SPSS. Tab ini meniru syntax SPSS Anda apa adanya.</p>`;
+
+  // ── A. UJI COBA ──
+  let s = '';
+  V.forEach(v => {
+    const all = [...Array(v.n).keys()], mA = M(v, uji, all), tA = mA.map(r => sum(r));
+    s += `<h3 class="g">${esc(v.peran)}: ${esc(v.judul)}</h3>`
+      + T(`CORRELATIONS ${esc(v.peran)}_1 … WITH ALL_${esc(v.peran)}`, ['Butir', 'Pearson Correlation', 'Sig. (2-tailed)', 'N'], all.map(i => { const c = mA.map(r => r[i]), r = cor(c, tA); return [lab(v, i), z(r), sg(pCor(r, nu)), nu]; }))
+      + rel(v, uji, all, `RELIABILITY semua butir (${esc(v.peran)})`, true) + rel(v, uji, v.pakai, `RELIABILITY butir dipakai (${esc(v.peran)})`, false);
+  });
+  const A = sec('A. UJI COBA: validitas dan reliabilitas', s);
+
+  // ── B. Karakteristik & deskriptif ──
+  let fr = '', ds = [];
+  bio.forEach(b => {
+    const nil = data.map(r => { const t = String(r.bio[b.kunci] ?? '').trim(); return b.kunci === 'jenis_kelamin' ? (/^(l|laki|laki[- ]?laki|pria)$/i.test(t) ? 'Laki-laki' : /^(p|perempuan|wanita)$/i.test(t) ? 'Perempuan' : t) : t; });
+    if (b.jenis === 'angka') { const a = nil.filter(t => t !== '' && !isNaN(+t)).map(Number); if (a.length) ds.push([b.nama, a]); return; }
+    const hit = {}; nil.filter(t => t !== '').forEach(t => hit[t] = (hit[t] || 0) + 1);
+    const nv = sum(Object.values(hit)); let c = 0;
+    fr += T(`Statistics: ${esc(b.nama)}`, ['', 'N Valid', 'N Missing'], [['', nv, n - nv]])
+      + T(`${esc(b.nama)}`, ['', 'Frequency', 'Percent', 'Valid Percent', 'Cumulative Percent'], [...Object.entries(hit).sort((p, q) => p[0].localeCompare(q[0])).map(([k, x]) => { c += x; return [esc(k), x, z(x / n * 100, 1), z(x / nv * 100, 1), z(c / nv * 100, 1)]; }), ['Total', nv, z(nv / n * 100, 1), '100.0', '']]);
+  });
+  const dsc = (nm, ar) => ar.map(([k, a]) => [esc(k), a.length, z(Math.min(...a), 2), z(Math.max(...a), 2), z(mean(a), 4), z(sd(a), 5)]);
+  const hd = ['', 'N', 'Minimum', 'Maximum', 'Mean', 'Std. Deviation'];
+  const rbRows = dsc('', V.map(v => ['RB_' + v.peran, v.rb])), totRows = dsc('', [...V.map(v => ['TOT_' + v.peran, v.tot]), ...ds]);
+  let kt = T('Statistics', ['', ...V.map(v => 'KAT_' + esc(v.peran))], [['N Valid', ...V.map(() => n)], ['N Missing', ...V.map(() => 0)]]);
+  V.forEach(v => { let c = 0; kt += T('KAT_' + esc(v.peran), ['', 'Frequency', 'Percent', 'Valid Percent', 'Cumulative Percent'], [...Object.entries(v.kat).map(([k, x]) => { c += x; return [k, x, z(x / n * 100, 1), z(x / n * 100, 1), z(c / n * 100, 1)]; }), ['Total', n, '100.0', '100.0', '']]); });
+  const B = sec('B. DATA PENELITIAN: karakteristik responden dan statistik deskriptif',
+    fr + T('Descriptive Statistics (skor total dan usia)', hd, [...totRows, ['Valid N (listwise)', n, '', '', '', '']])
+    + T('Descriptive Statistics (rata-rata skor butir)', hd, [...rbRows, ['Valid N (listwise)', n, '', '', '', '']]) + kt
+    + V.map(v => rel(v, data, v.pakai, `RELIABILITY butir dipakai (${esc(v.peran)}), data penelitian`, false)).join(''));
+
+  // ── C. Normalitas skor total ──
+  const C = sec('C. Uji normalitas skor total (EXAMINE)', explore(V.map(v => ['TOT_' + v.peran, v.tot])));
+
+  // ── D. Korelasi ──
+  const D = sec('D. Korelasi Pearson skor total', tb(['', '', ...V.map(v => 'TOT_' + esc(v.peran))], V.flatMap(a => {
+    const r = V.map(b => cor(a.tot, b.tot));
+    return [['TOT_' + esc(a.peran), 'Pearson Correlation', ...r.map(x => Math.abs(x - 1) < 1e-12 ? '1' : z(x))], ['', 'Sig. (2-tailed)', ...r.map(x => Math.abs(x - 1) < 1e-12 ? '' : sg(pCor(x, n)))], ['', 'N', ...r.map(() => n)]];
+  })));
+
+  // ── E. Linearitas, F. Regresi, G. Glejser, H. Residual ──
+  const X = V.filter(v => /^x/i.test(v.peran)), Y = V.filter(v => /^y/i.test(v.peran));
+  let E = '', F = '', G = '', H = '';
+  if (X.length && Y.length === 1) {
+    const y = Y[0].tot, xs = X.map(v => v.tot), yn = 'TOT_' + Y[0].peran;
+    E = sec('E. Linearitas (MEANS ... /STATISTICS=LINEARITY)', X.map(v => {
+      const l = lin(v.tot, y), g = {}; v.tot.forEach((x, i) => (g[x] ??= []).push(y[i]));
+      const rp = Object.keys(g).map(Number).sort((a, b) => a - b).map(k => [z(k, 2), z(mean(g[k]), 4), g[k].length, g[k].length > 1 ? z(sd(g[k]), 5) : '.']);
+      return `<h3 class="g">${yn} × TOT_${esc(v.peran)}</h3>` + cps(n) + T('Report', ['TOT_' + esc(v.peran), 'Mean', 'N', 'Std. Deviation'], [...rp, ['Total', z(mean(y), 4), n, z(sd(y), 5)]])
+        + T('ANOVA Table', ['', 'Sum of Squares', 'df', 'Mean Square', 'F', 'Sig.'], l.rows.map(r => [r[0], z(r[1]), r[2], z(r[3]), z(r[4]), sg(r[5])]))
+        + T('Measures of Association', ['R', 'R Squared', 'Eta', 'Eta Squared'], [[z(l.r), z(l.r2), z(l.eta), z(l.eta2)]]);
+    }).join(''));
+    const m = ols(xs, y), nama = X.map(v => 'TOT_' + v.peran);
+    if (m) {
+      const pr = y.map((v, i) => v - m.e[i]), mp = mean(pr), sp = sd(pr), st = (a, f2) => [z(Math.min(...a.map(f2)), 4), z(Math.max(...a.map(f2)), 4), z(mean(a.map(f2)), 4), z(sd(a.map(f2)), 5), n];
+      F = sec('F. Regresi linear berganda (REGRESSION ... /SAVE RESID)', T('Variables Entered/Removed', ['Dependent', 'Entered'], [[yn, nama.join(', ')]]) + modelReg(m, y, nama, xs)
+        + T('Residuals Statistics', ['', 'Minimum', 'Maximum', 'Mean', 'Std. Deviation', 'N'], [['Predicted Value', ...st(pr, v => v)], ['Residual', z(Math.min(...m.e), 5), z(Math.max(...m.e), 5), z(mean(m.e), 5), z(sd(m.e), 5), n], ['Std. Predicted Value', z(Math.min(...pr.map(v => (v - mp) / sp)), 3), z(Math.max(...pr.map(v => (v - mp) / sp)), 3), z(0, 3), z(1, 3), n], ['Std. Residual', z(Math.min(...m.e) / m.see, 3), z(Math.max(...m.e) / m.see, 3), z(0, 3), z(sd(m.e) / m.see, 3), n]])
+        + '<p>Collinearity Diagnostics (eigenvalue, condition index) belum ada di file ini; Tolerance dan VIF sudah ada di tabel Coefficients.</p>');
+      const ar = m.e.map(Math.abs), g = ols(xs, ar);
+      if (g) G = sec('G. Uji Glejser (dependen: |residual|)', modelReg(g, ar, nama, xs));
+      H = sec('H. Uji normalitas residual (EXAMINE RES_1)', explore([['Unstandardized Residual', m.e]]));
+    }
+  }
+  return head + A + B + C + D + E + F + G + H;
+}
+
+// ═══ Tambahan untuk tab 2 dan 3 (ditulis ulang sendiri, tidak menyalin kode aplikasi utama) ═══
+const TUJUAN0 = { hubungan: true, pengaruh: true, beda: false, acuan: 'auto', korelasi: 'auto', uji: 'auto', dibanding: null, pembeda: [] };
+const tujuanDari = ctx => ({ ...TUJUAN0, ...(ctx.cfg.tujuan || {}) });
+const NAMA_UJI = { pearson: 'Pearson', spearman: 'Spearman', kendall: 'Kendall tau-b', t: 'Uji t', tw: 'Uji t Welch', mw: 'Mann-Whitney U', an: 'ANOVA', w: 'ANOVA Welch', kw: 'Kruskal-Wallis' };
+const f3 = v => v == null || !isFinite(v) ? '–' : (+v).toFixed(3);
+const f2 = v => v == null || !isFinite(v) ? '–' : (+v).toFixed(2);
+const fk = (v, d = 2) => v == null || !isFinite(v) ? '–' : (+v).toFixed(d).replace('.', ',');
+const pk = p => p == null || isNaN(p) ? '–' : p < 0.001 ? '&lt; 0,001' : '= ' + fk(p, 3);
+const dfz = d => d == null ? '' : Number.isInteger(d) ? String(d) : d.toFixed(3);
+const med = a => { const s = [...a].sort((p, q) => p - q), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+const pZ = zz => Math.min(1, 2 * (1 - Phi(Math.abs(zz))));
+const rTab = n => { const df = n - 2, t = tKrit(df); return t / Math.sqrt(df + t * t); };
+const tl = (kep, baris) => `<div class="scroll"><table><tr>${kep.map(k => `<th>${k}</th>`).join('')}</tr>${baris.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+
+function rk(a) {                                   // peringkat rata-rata + ukuran nilai kembar
+  const o = a.map((v, i) => [v, i]).sort((p, q) => p[0] - q[0]), r = Array(a.length), t = [];
+  for (let i = 0; i < o.length;) {
+    let j = i; while (j + 1 < o.length && o[j + 1][0] === o[i][0]) j++;
+    for (let k = i; k <= j; k++) r[o[k][1]] = (i + j) / 2 + 1;
+    if (j > i) t.push(j - i + 1);
+    i = j + 1;
+  }
+  return { r, t };
+}
+const spear = (x, y) => { const r = cor(rk(x).r, rk(y).r); return { r, p: pCor(r, x.length) }; };
+function kend(x, y) {                              // tau-b, Sig. dari pendekatan normal dengan koreksi nilai kembar
+  const n = x.length; let S = 0;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) S += Math.sign(x[i] - x[j]) * Math.sign(y[i] - y[j]);
+  const t = rk(x).t, u = rk(y).t, s2 = k => sum(k.map(v => v * (v - 1))), s3 = k => sum(k.map(v => v * (v - 1) * (2 * v + 5))), s1 = k => sum(k.map(v => v * (v - 1) * (v - 2)));
+  const n0 = n * (n - 1), den = Math.sqrt((n0 - s2(t)) / 2 * (n0 - s2(u)) / 2);
+  const v = (n0 * (2 * n + 5) - s3(t) - s3(u)) / 18 + s2(t) * s2(u) / (2 * n0) + s1(t) * s1(u) / (9 * n0 * (n - 2));
+  return den && v > 0 ? { r: S / den, p: pZ(S / Math.sqrt(v)) } : { r: null, p: null };
+}
+function gP(a, x) {                                // gamma tak lengkap teratur P(a, x)
+  if (x <= 0) return 0;
+  if (x < a + 1) { let ap = a, s = 1 / a, d = s; for (let i = 0; i < 1000; i++) { d *= x / ++ap; s += d; if (Math.abs(d) < Math.abs(s) * 1e-15) break; } return s * Math.exp(-x + a * Math.log(x) - lg(a)); }
+  const T0 = 1e-300; let b = x + 1 - a, c = 1 / T0, d = 1 / b, h = d;
+  for (let i = 1; i < 1000; i++) { const an = -i * (i - a); b += 2; d = an * d + b; if (Math.abs(d) < T0) d = T0; c = b + an / c; if (Math.abs(c) < T0) c = T0; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-15) break; }
+  return 1 - Math.exp(-x + a * Math.log(x) - lg(a)) * h;
+}
+const pChi = (x, df) => x <= 0 ? 1 : 1 - gP(df / 2, x / 2);
+function anv(G) {
+  const all = G.flat(), N = all.length, k = G.length, m = mean(all);
+  const ssb = sum(G.map(a => a.length * (mean(a) - m) ** 2)), ssw = sum(G.map(a => { const x = mean(a); return sum(a.map(v => (v - x) ** 2)); }));
+  if (k < 2 || N - k < 1 || ssw <= 1e-12) return null;
+  const F = ssb / (k - 1) / (ssw / (N - k));
+  return { ssb, ssw, df1: k - 1, df2: N - k, F, p: pF(F, k - 1, N - k), eta: ssb / (ssb + ssw) };
+}
+function welchA(G) {
+  const k = G.length, v = G.map(vr);
+  if (k < 2 || v.some(x => !(x > 1e-12))) return null;
+  const w = G.map((a, i) => a.length / v[i]), W = sum(w), mw_ = sum(G.map((a, i) => w[i] * mean(a))) / W, h = sum(G.map((a, i) => (1 - w[i] / W) ** 2 / (a.length - 1)));
+  const F = sum(G.map((a, i) => w[i] * (mean(a) - mw_) ** 2)) / (k - 1) / (1 + 2 * (k - 2) * h / (k * k - 1)), df2 = (k * k - 1) / (3 * h);
+  return { F, df1: k - 1, df2, p: pF(F, k - 1, df2) };
+}
+const leveneG = G => anv(G.map(a => { const m = mean(a); return a.map(v => Math.abs(v - m)); }));
+function tUji(a, b, welch) {
+  const n1 = a.length, n2 = b.length, v1 = vr(a), v2 = vr(b), sp = ((n1 - 1) * v1 + (n2 - 1) * v2) / (n1 + n2 - 2);
+  const se = welch ? Math.sqrt(v1 / n1 + v2 / n2) : Math.sqrt(sp * (1 / n1 + 1 / n2));
+  if (!(se > 0)) return null;
+  const dm = mean(a) - mean(b), t = dm / se, df = welch ? (v1 / n1 + v2 / n2) ** 2 / ((v1 / n1) ** 2 / (n1 - 1) + (v2 / n2) ** 2 / (n2 - 1)) : n1 + n2 - 2, tc = tKrit(df);
+  return { t, df, p: pT(t, df), d: dm / Math.sqrt(sp), dm, se, lo: dm - tc * se, hi: dm + tc * se };
+}
+function mwU(a, b) {
+  const n1 = a.length, n2 = b.length, N = n1 + n2, { r, t } = rk([...a, ...b]), R1 = sum(r.slice(0, n1)), R2 = sum(r.slice(n1));
+  const U1 = R1 - n1 * (n1 + 1) / 2, U = Math.min(U1, n1 * n2 - U1), v = n1 * n2 / 12 * ((N + 1) - sum(t.map(q => q ** 3 - q)) / (N * (N - 1)));
+  if (!(v > 0)) return null;
+  const zz = (U - n1 * n2 / 2) / Math.sqrt(v);
+  return { n1, n2, R1, R2, U, z: zz, p: pZ(zz), efek: Math.abs(zz) / Math.sqrt(N) };
+}
+function kru(G) {
+  const all = G.flat(), N = all.length, { r, t } = rk(all); let i = 0, h = 0; const R = [];
+  G.forEach(a => { const s = sum(r.slice(i, i + a.length)); R.push(s); h += s * s / a.length; i += a.length; });
+  const C = 1 - sum(t.map(q => q ** 3 - q)) / (N ** 3 - N);
+  if (!(C > 0)) return null;
+  const H = (12 / (N * (N + 1)) * h - 3 * (N + 1)) / C, df = G.length - 1;
+  return { H, df, p: pChi(H, df), efek: Math.max(0, (H - df) / (N - G.length)), mr: R.map((s, j) => s / G[j].length), R };
+}
+// Normalitas menurut kriteria aplikasi: acuan 'auto' = Shapiro-Wilk bila n < 50, selain itu K-S Lilliefors
+function uN(a, ac) {
+  const konst = Math.min(...a) === Math.max(...a);
+  const w = a.length >= 4 && a.length <= 5000 && !konst ? sw(a) : null, l = a.length >= 5 && !konst ? lil(a) : null;
+  const pakai = ac === 'auto' ? (a.length < 50 ? 'sw' : 'ks') : ac, u = pakai === 'sw' ? w : l;
+  return { sw: w, ks: l, pakai, p: u ? u.p : null, normal: u ? u.p > 0.05 : null };
+}
+const namaN = n => n.pakai === 'sw' ? 'Shapiro-Wilk' : 'K-S Lilliefors';
+function linUji(x, y) {                            // Deviation from Linearity (SPSS Means > Linearity)
+  const l = lin(x, y), d = l.rows[2], w = l.rows[3];
+  if (!(d[2] >= 1) || !(w[2] >= 1) || w[1] <= 1e-9 || !isFinite(d[4])) return { F: null, p: null, linear: null, df1: d[2], df2: w[2] };
+  const F = Math.max(0, d[4]), p = F > 0 ? pF(F, d[2], w[2]) : 1;
+  return { F, p, linear: p > 0.05, df1: d[2], df2: w[2] };
+}
+
+// Biodata dan pengelompokan
+const nilaiBio = (f, b) => { const t = String(b[f.kunci] ?? '').trim(); return f.kunci === 'jenis_kelamin' ? (/^(l|laki|laki[- ]?laki|pria)$/i.test(t) ? 'Laki-laki' : /^(p|perempuan|wanita)$/i.test(t) ? 'Perempuan' : t) : t; };
+function grupBio(f, data) {
+  const nil = data.map(r => nilaiBio(f, r.bio)), angka = f.jenis === 'angka' ? nil.filter(v => v !== '' && !isNaN(+v)).map(Number) : [];
+  let kel = v => v || 'Tidak diisi', urut = null, ring = null;
+  if (f.jenis === 'angka') {
+    if (angka.length) ring = { mean: mean(angka), min: Math.min(...angka), max: Math.max(...angka) };
+    if (f.kunci === 'usia') {
+      urut = ['< 25', '25–34', '35–44', '45+'];
+      kel = v => { const u = +v; return !u ? 'Tidak diisi' : u < 25 ? urut[0] : u < 35 ? urut[1] : u < 45 ? urut[2] : urut[3]; };
+    } else if (angka.length) {
+      const unik = [...new Set(angka)].sort((a, b) => a - b);
+      if (unik.length <= 6) { urut = unik.map(String); kel = v => v === '' ? 'Tidak diisi' : String(+v); }
+      else {
+        const lebar = (ring.max - ring.min) / 4, b = i => +(ring.min + i * lebar).toFixed(1);
+        urut = [0, 1, 2, 3].map(i => i === 0 ? `< ${b(1)}` : i === 3 ? `≥ ${b(3)}` : `${b(i)} – < ${b(i + 1)}`);
+        kel = v => v === '' ? 'Tidak diisi' : urut[Math.min(3, Math.floor((+v - ring.min) / lebar))];
+      }
+    }
+  }
+  const tiap = nil.map(kel), hit = {}; tiap.forEach(k => hit[k] = (hit[k] || 0) + 1);
+  return { tiap, hit, urut: urut ? [...urut, 'Tidak diisi'].filter(k => hit[k]) : Object.keys(hit), ring };
+}
+function kelompokBeda(id, ctx) {
+  const i = id.indexOf(':'), jenis = id.slice(0, i), kunci = id.slice(i + 1), { bio, V, data } = ctx;
+  let tiap, urut, judul;
+  if (jenis === 'bio') { const f = bio.find(b => b.kunci === kunci); if (!f) return null; const g = grupBio(f, data); tiap = g.tiap; urut = g.urut.filter(k => k !== 'Tidak diisi'); judul = f.nama; }
+  else { const v = V.find(x => x.kode === kunci); if (!v) return null; const mn = v.pakai.length, lb = (mn * v.opsi - mn) / 3; tiap = v.tot.map(t => t < mn + lb ? 'Rendah' : t <= mn + 2 * lb ? 'Sedang' : 'Tinggi'); urut = ['Rendah', 'Sedang', 'Tinggi'].filter(k => tiap.includes(k)); judul = 'tingkat ' + v.judul; }
+  const ukuran = urut.map(k => tiap.filter(x => x === k).length), label = urut.filter((_, j) => ukuran[j] >= 2);
+  const dibuang = [...new Set(tiap)].filter(k => !label.includes(k)).map(k => `${k} (${tiap.filter(x => x === k).length})`);
+  return { judul, label, idx: tiap.map(k => label.indexOf(k)), dibuang };
+}
+
+// Hitungan uji sesuai syarat penayangan di aplikasi
+function hitungBeda(ctx, tj) {
+  const hasil = [];
+  (tj.pembeda || []).forEach(id => {
+    const g = kelompokBeda(id, ctx); if (!g) return;
+    ctx.V.forEach(v => {
+      if (id === 'skor:' + v.kode || (tj.dibanding && !tj.dibanding.includes(v.kode))) return;
+      const dasar = { v, judul: v.judul, pembeda: g.judul, dibuang: g.dibuang };
+      if (g.label.length < 2) { hasil.push({ ...dasar, gagal: 'kelompok yang berisi minimal 2 responden kurang dari dua' }); return; }
+      const nilai = g.label.map((_, j) => v.tot.filter((_, r) => g.idx[r] === j));
+      const grup = g.label.map((nama, j) => ({ nama, a: nilai[j], n: nilai[j].length, mean: mean(nilai[j]), sd: sd(nilai[j]), med: med(nilai[j]), nrm: uN(nilai[j], tj.acuan) }));
+      const lv = leveneG(nilai), semuaNormal = grup.every(x => x.nrm.normal === true), homogen = lv ? lv.p > 0.05 : null, dua = nilai.length === 2;
+      const uji = dua ? { t: tUji(nilai[0], nilai[1], false), tw: tUji(nilai[0], nilai[1], true), mw: mwU(nilai[0], nilai[1]) } : { an: anv(nilai), w: welchA(nilai), kw: kru(nilai) };
+      const [kp, kwl, kn] = dua ? ['t', 'tw', 'mw'] : ['an', 'w', 'kw'], par = homogen === false ? kwl : kp, saran = semuaNormal ? par : kn;
+      const pakai = tj.uji === 'auto' ? saran : tj.uji === 'par' ? par : kn;
+      hasil.push({ ...dasar, dua, nilai, grup, lv, semuaNormal, homogen, uji, saran, pakai, kecil: grup.some(x => x.n < 5) });
+    });
+  });
+  return hasil;
+}
+function hitungReg(ctx, tj) {
+  const X = ctx.V.filter(v => /^x/i.test(v.peran)), Y = ctx.V.filter(v => /^y/i.test(v.peran));
+  if (!X.length || Y.length !== 1) return null;
+  const xs = X.map(v => v.tot), y = Y[0].tot, m = ols(xs, y); if (!m) return null;
+  const n = y.length, g = ols(xs, m.e.map(Math.abs)), R = xs.length === 1 ? [[1]] : inv(xs.map(a => xs.map(b => cor(a, b)))), vif = i => R ? R[i][i] : null;
+  const mr = mean(m.e), mom = p => sum(m.e.map(e => (e - mr) ** p)) / n, jb = n / 6 * ((mom(3) / mom(2) ** 1.5) ** 2 + (mom(4) / mom(2) ** 2 - 3) ** 2 / 4);
+  const nrm = uN(m.e, tj.acuan), lini = X.map(v => ({ v, ...linUji(v.tot, y) })), gagal = [];
+  if (nrm.normal === false) gagal.push('residual tidak normal');
+  lini.filter(l => l.linear === false).forEach(l => gagal.push(`hubungan ${l.v.judul} dengan ${Y[0].judul} tidak linear`));
+  if (!R || X.some((_, i) => vif(i) > 10)) gagal.push('multikolinearitas (VIF > 10)');
+  if (g && X.some((_, i) => g.koef[i + 1].p <= 0.05)) gagal.push('heteroskedastisitas (Glejser)');
+  const sdy = sd(y);
+  return { X, Y: Y[0], xs, y, m, g, jb, pjb: Math.exp(-jb / 2), nrm, lini, gagal, n,
+    koef: X.map((v, i) => ({ v, ...m.koef[i + 1], beta: m.koef[i + 1].b * sd(xs[i]) / sdy, vif: vif(i), pG: g ? g.koef[i + 1].p : null })) };
+}
+function hitungHub(ctx, tj, regGagal) {
+  const L = ctx.V, ps = [];
+  for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) ps.push(/^y/i.test(L[i].peran) ? [j, i] : [i, j]);
+  return ps.map(([i, j]) => {
+    const a = L[i], b = L[j], nx = uN(a.tot, tj.acuan), ny = uN(b.tot, tj.acuan), l = linUji(a.tot, b.tot), gagal = [];
+    if (!nx.normal) gagal.push(`${a.judul} tidak normal`);
+    if (!ny.normal) gagal.push(`${b.judul} tidak normal`);
+    if (l.linear === false) gagal.push('tidak linear');
+    if (regGagal && /^y/i.test(b.peran)) gagal.push('asumsi regresi tidak terpenuhi');
+    const saran = gagal.length ? 'spearman' : 'pearson', pakai = tj.korelasi === 'auto' ? saran : tj.korelasi, rp = cor(a.tot, b.tot);
+    return { a, b, l, gagal, saran, pakai, pearson: { r: rp, p: pCor(rp, a.tot.length) }, spearman: spear(a.tot, b.tot), kendall: kend(a.tot, b.tot) };
+  });
+}
+const statUji = (k, x) => !x ? '–' : ['t', 'tw'].includes(k) ? `t = ${f3(x.t)}, df = ${+x.df.toFixed(2)}, d = ${f3(x.d)}`
+  : ['an', 'w'].includes(k) ? `F(${x.df1}, ${+x.df2.toFixed(2)}) = ${f3(x.F)}${x.eta != null ? `, η² = ${f3(x.eta)}` : ''}`
+  : k === 'mw' ? `U = ${x.U}, Z = ${f3(x.z)}, r = ${f3(x.efek)}` : `H(${x.df}) = ${f3(x.H)}, ε² = ${f3(x.efek)}`;
+
+// ═══ TAB 2: angka dari rumus aplikasi yang tidak ada di output SPSS, ditata seperti SPSS ═══
+function laporan2(ctx, row) {
+  const { V, data } = ctx, n = data.length, tj = tujuanDari(ctx), reg = tj.pengaruh ? hitungReg(ctx, tj) : null, bd = tj.beda ? hitungBeda(ctx, tj) : [];
+  let s = `<h2>${esc(row.x_02 || '(tanpa judul)')}</h2><p>Tab ini memuat angka dari rumus yang dipakai aplikasi tetapi tidak ada (atau tidak dipakai untuk keputusan) di syntax SPSS tab 1. Tabelnya ditata seperti SPSS, dan menu SPSS untuk memeriksanya ada di tiap judul. Ini bukan hasil akhir; hasil yang dipakai ada di tab 3.</p>`;
+  // A. Kriteria normalitas
+  const bar = V.map(v => ['TOT_' + v.peran, v.tot]); if (reg) bar.push(['Unstandardized Residual', reg.m.e]);
+  s += sec('A. Kriteria normalitas: aplikasi dan SPSS', `<p>SPSS (Analyze → Descriptive Statistics → Explore → Plots → Normality plots with tests) hanya mencetak angka K-S dan Shapiro-Wilk tanpa keputusan. Aplikasi memutuskan dengan satu uji: acuan "${esc(tj.acuan)}" (otomatis = Shapiro-Wilk bila n &lt; 50, selain itu K-S Lilliefors; n di sini ${n}).</p>`
+    + T('Tests of Normality + keputusan aplikasi', ['', 'N', 'K-S Statistic', 'K-S Sig.', 'S-W Statistic', 'S-W Sig.', 'Uji yang dipakai aplikasi', 'Sig. dipakai', 'Keputusan'],
+      bar.map(([nm, a]) => { const u = uN(a, tj.acuan); return [nm, a.length, z(u.ks?.D), sg(u.ks?.p), z(u.sw?.W), sg(u.sw?.p), namaN(u), sg(u.p), u.normal == null ? '–' : `<span class="${u.normal ? 'benar' : 'salah'}">${u.normal ? 'Normal' : 'Tidak normal'}</span>`]; })));
+  // B. Korelasi nonparametrik
+  const np = (nm, fn) => `<h3>${nm}</h3>` + tb(['', '', ...V.map(v => 'TOT_' + esc(v.peran))], V.flatMap(a => { const r = V.map(b => a === b ? null : fn(a.tot, b.tot)); return [['TOT_' + esc(a.peran), 'Correlation Coefficient', ...r.map(x => x ? z(x.r) : '1.000')], ['', 'Sig. (2-tailed)', ...r.map(x => x ? sg(x.p) : '.')], ['', 'N', ...r.map(() => n)]]; }));
+  s += sec('B. Korelasi non-parametrik (Analyze → Correlate → Bivariate, centang Kendall\'s tau-b dan Spearman)', np('Kendall\'s tau_b', kend) + np('Spearman\'s rho', spear));
+  // C. Pearson dengan r tabel
+  const rt = rTab(n);
+  s += sec('C. Korelasi Pearson dengan r tabel (cara aplikasi; SPSS memakai Sig.)', `<p>r tabel 5% dua arah, df = n − 2 = ${n - 2}: <b>${f3(rt)}</b>. Tanda * bila |r| lebih besar dari r tabel.</p>`
+    + tb(['', ...V.map(v => esc(v.judul))], V.map(a => ['<b>' + esc(a.judul) + '</b>', ...V.map(b => { const r = cor(a.tot, b.tot); return f3(r) + (a !== b && Math.abs(r) > rt ? ' *' : ''); })])));
+  // D. Jarque-Bera
+  if (reg) s += sec('D. Jarque-Bera residual (tidak ada di menu SPSS; hitung manual)', `<p>JB = n/6 × (S² + (K − 3)²/4), dengan S dan K dari momen residual (pembagi n, bukan n − 1). Sig. = EXP(−JB/2).</p>` + T('Jarque-Bera', ['', 'N', 'Jarque-Bera', 'Sig.'], [['Unstandardized Residual', n, z(reg.jb), sg(reg.pjb)]]));
+  // E. Uji beda
+  if (tj.beda) {
+    let h = '';
+    bd.forEach(b => {
+      h += `<h3 class="g">${esc(b.judul)} menurut ${esc(b.pembeda)}</h3>`;
+      if (b.gagal) { h += `<p class="salah">Tidak dapat dihitung: ${esc(b.gagal)}.</p>`; return; }
+      const dsc = T(b.dua ? 'Group Statistics' : 'Descriptives', ['', 'N', 'Mean', 'Std. Deviation', 'Std. Error'], b.grup.map(g => [esc(g.nama), g.n, z(g.mean, 4), z(g.sd, 5), z(g.sd / Math.sqrt(g.n), 5)]));
+      if (b.dua) {
+        const u = b.uji, br = (nm, t, lv) => [nm, lv ? z(b.lv?.F) : '', lv ? sg(b.lv?.p) : '', t ? z(t.t) : '', t ? dfz(t.df) : '', t ? sg(t.p) : '', t ? z(t.dm, 4) : '', t ? z(t.se, 4) : '', t ? z(t.lo, 4) : '', t ? z(t.hi, 4) : ''];
+        h += dsc + T('Independent Samples Test (Analyze → Compare Means → Independent-Samples T Test)', ['', 'Levene F', 'Levene Sig.', 't', 'df', 'Sig. (2-tailed)', 'Mean Difference', 'Std. Error Difference', '95% CI Lower', '95% CI Upper'], [br('Equal variances assumed', u.t, true), br('Equal variances not assumed', u.tw, false)]);
+        if (u.mw) h += T('Ranks (Analyze → Nonparametric Tests → Legacy Dialogs → 2 Independent Samples)', ['', 'N', 'Mean Rank', 'Sum of Ranks'], [[esc(b.grup[0].nama), u.mw.n1, z(u.mw.R1 / u.mw.n1, 2), z(u.mw.R1, 2)], [esc(b.grup[1].nama), u.mw.n2, z(u.mw.R2 / u.mw.n2, 2), z(u.mw.R2, 2)], ['Total', u.mw.n1 + u.mw.n2, '', '']])
+          + T('Test Statistics (Mann-Whitney)', ['', ''], [['Mann-Whitney U', z(u.mw.U, 3)], ['Z', z(u.mw.z)], ['Asymp. Sig. (2-tailed)', sg(u.mw.p)]]);
+      } else {
+        const a = b.uji.an, w = b.uji.w, k = b.uji.kw, N = sum(b.grup.map(g => g.n));
+        h += dsc + (b.lv ? T('Test of Homogeneity of Variances (One-Way ANOVA → Options → Homogeneity)', ['Levene Statistic', 'df1', 'df2', 'Sig.'], [[z(b.lv.F), b.lv.df1, b.lv.df2, sg(b.lv.p)]]) : '')
+          + (a ? T('ANOVA', ['', 'Sum of Squares', 'df', 'Mean Square', 'F', 'Sig.'], [['Between Groups', z(a.ssb), a.df1, z(a.ssb / a.df1), z(a.F), sg(a.p)], ['Within Groups', z(a.ssw), a.df2, z(a.ssw / a.df2), '', ''], ['Total', z(a.ssb + a.ssw), N - 1, '', '', '']]) : '')
+          + (w ? T('Robust Tests of Equality of Means (Welch)', ['', 'Statistic', 'df1', 'df2', 'Sig.'], [['Welch', z(w.F), w.df1, dfz(w.df2), sg(w.p)]]) : '')
+          + (k ? T('Ranks (Legacy Dialogs → K Independent Samples, Kruskal-Wallis)', ['', 'N', 'Mean Rank'], [...b.grup.map((g, j) => [esc(g.nama), g.n, z(k.mr[j], 2)]), ['Total', N, '']]) + T('Test Statistics (Kruskal-Wallis)', ['', ''], [['Chi-Square', z(k.H, 3)], ['df', k.df], ['Asymp. Sig.', sg(k.p)]]) : '');
+      }
+    });
+    s += sec('E. Uji perbedaan antar kelompok', h || '<p>Tidak ada pasangan pembeda dan variabel yang bisa dihitung.</p>');
+  }
+  return s;
+}
+
+// ═══ TAB 3: hasil yang dipakai aplikasi (mengikuti syarat penayangan di aplikasi utama) ═══
+function laporan3(ctx, row) {
+  const { V, bio, data } = ctx, n = data.length, tj = tujuanDari(ctx), reg = tj.pengaruh ? hitungReg(ctx, tj) : null, rg = !!(reg && reg.gagal.length);
+  const hub = tj.hubungan || rg ? hitungHub(ctx, tj, rg) : null, bd = tj.beda ? hitungBeda(ctx, tj) : null, nrm = V.map(v => uN(v.tot, tj.acuan));
+  const ya = b => b ? 'ya' : 'tidak';
+  let s = `<h2>${esc(row.x_02 || '(tanpa judul)')}</h2><p>Inilah isi tab "3. Olah Data Utama" yang seharusnya tampil di aplikasi, dihitung ulang dengan kode terpisah. Tujuan terbaca dari data: hubungan <b>${ya(tj.hubungan)}</b>, pengaruh <b>${ya(tj.pengaruh)}</b>, beda <b>${ya(tj.beda)}</b>; acuan normalitas <b>${esc(tj.acuan)}</b>; rumus hubungan <b>${esc(tj.korelasi)}</b>; rumus beda <b>${esc(tj.uji)}</b>. Responden penelitian: ${n}.</p>`;
+  // 1. Karakteristik
+  const kar = [], ring = [];
+  bio.forEach(b => { const g = grupBio(b, data); g.urut.forEach(k => kar.push([esc(b.nama), esc(k), g.hit[k], (g.hit[k] / n * 100).toFixed(1) + '%'])); if (g.ring) ring.push(`${esc(b.nama)}: rata-rata ${fk(g.ring.mean)}, terendah ${fk(g.ring.min, 0)}, tertinggi ${fk(g.ring.max, 0)}.`); });
+  s += sec(`1. Karakteristik responden (n = ${n})`, tl(['Karakteristik', 'Kategori', 'Jumlah', 'Persen'], kar) + (ring.length ? `<p>${ring.join(' ')}</p>` : ''));
+  // 2. Hipotetik dan empiris
+  const hd = V.map(v => { const mn = v.pakai.length, mx = mn * v.opsi, m = M(v, data, v.pakai); return { v, mn, mx, hm: (mn + mx) / 2, hs: (mx - mn) / 6, mean: mean(v.tot), sd: sd(v.tot), min: Math.min(...v.tot), max: Math.max(...v.tot), rb: mean(v.tot) / mn, al: alpha(m) }; });
+  s += sec('2. Statistik deskriptif (hipotetik dan empiris)', `<div class="scroll"><table><tr><th rowspan="2">Variabel</th><th rowspan="2">Butir</th><th colspan="4">Hipotetik</th><th colspan="4">Empiris</th><th rowspan="2">Rata-rata butir</th><th rowspan="2">Alpha</th><th rowspan="2">Rendah / Sedang / Tinggi</th></tr><tr><th>Min</th><th>Maks</th><th>Mean</th><th>SD</th><th>Min</th><th>Maks</th><th>Mean</th><th>SD</th></tr>`
+    + hd.map(h => `<tr><td>${esc(h.v.judul)} (${esc(h.v.peran)})</td><td>${h.mn}</td><td>${h.mn}</td><td>${h.mx}</td><td>${fk(h.hm, 1)}</td><td>${fk(h.hs)}</td><td>${h.min}</td><td>${h.max}</td><td>${fk(h.mean)}</td><td>${fk(h.sd)}</td><td>${fk(h.rb)}</td><td>${fk(h.al, 3)}</td><td>${h.v.kat.Rendah} / ${h.v.kat.Sedang} / ${h.v.kat.Tinggi}</td></tr>`).join('')
+    + '</table></div><p>Hipotetik dari skala: Min = jumlah butir × 1, Maks = jumlah butir × nilai tertinggi skala, Mean = (Min + Maks) / 2, SD = (Maks − Min) / 6. Empiris dari jawaban responden (SD memakai n − 1). Kategori: skor dibagi tiga rentang sama lebar.</p>');
+  // 3. Normalitas
+  s += sec('3. Uji syarat: normalitas skor total (normal bila Sig. > 0,05)', tl(['Variabel', 'Shapiro-Wilk W', 'Sig.', 'K-S D', 'Sig.', 'Kesimpulan'],
+    V.map((v, i) => [esc(v.judul), f3(nrm[i].sw?.W), f3(nrm[i].sw?.p), f3(nrm[i].ks?.D), f3(nrm[i].ks?.p), nrm[i].normal == null ? '–' : `<span class="${nrm[i].normal ? 'benar' : 'salah'}">${nrm[i].normal ? 'Normal' : 'Tidak normal'}</span> menurut ${namaN(nrm[i])}`]))
+    + `<p>Keputusan memakai ${tj.acuan === 'auto' ? `satu uji saja: ${n < 50 ? 'Shapiro-Wilk karena n < 50' : 'K-S Lilliefors karena n ≥ 50'}` : esc(tj.acuan)}. Variabel tidak normal tidak otomatis melarang regresi; yang diperiksa pada regresi adalah residual.</p>`);
+  // 4. Korelasi / hubungan
+  let k4 = '';
+  if (!hub && tj.pengaruh !== false) {
+    const rt = rTab(n);
+    k4 = `<p>Korelasi Pearson antarvariabel (r tabel = ${f3(rt)}; * = signifikan 5%)</p>` + tl(['', ...V.map(v => esc(v.judul))], V.map(a => ['<b>' + esc(a.judul) + '</b>', ...V.map(b => { const r = cor(a.tot, b.tot); return f3(r) + (a !== b && r != null && Math.abs(r) > rt ? ' *' : ''); })]));
+  }
+  if (hub) {
+    const c = (h, k) => { const t = h[k].r == null ? '–' : `${f3(h[k].r)}<br>Sig. ${f3(h[k].p)}`; return h.pakai === k ? `<b>${t}</b>` : t; };
+    k4 += tl(['Pasangan', 'Linearitas (Sig. deviasi)', 'Saran', 'Pearson', 'Spearman', 'Kendall tau-b', 'Kesimpulan'], hub.map(h => { const x = h[h.pakai];
+      return [`${esc(h.a.judul)} – ${esc(h.b.judul)}`, h.l.p == null ? 'tidak dapat diuji' : `${f3(h.l.p)} (${h.l.linear ? 'linear' : 'tidak linear'})`, `${NAMA_UJI[h.saran]}${h.gagal.length ? `<br><small>${esc(h.gagal.join('; '))}</small>` : ''}`, c(h, 'pearson'), c(h, 'spearman'), c(h, 'kendall'),
+        !x || x.p == null ? '–' : (x.p < 0.05 ? `Ada hubungan signifikan (${x.r > 0 ? 'positif' : 'negatif'})` : 'Tidak ada hubungan signifikan') + (h.pakai === 'pearson' && h.saran !== 'pearson' ? '<br><span class="salah">Syarat Pearson tidak terpenuhi</span>' : '')]; }))
+      + '<p>Yang ditebalkan adalah rumus yang dipakai. Pearson dipakai bila kedua variabel normal dan hubungannya linear (dan regresi lolos); selain itu Spearman. Bila asumsi regresi gagal, pasangan X–Y otomatis memakai Spearman.</p>';
+  }
+  if (k4) s += sec(hub ? '4. Uji hubungan' : '4. Korelasi Pearson', k4);
+  // 5. Regresi
+  if (reg) {
+    const { m, g } = reg;
+    let r5 = tl(['Prediktor', 'B', 'SE', 'Beta', 't', 'Sig.', 'VIF', 'Sig. Glejser'], [['Konstanta', f3(m.koef[0].b), f3(m.koef[0].se), '', f3(m.koef[0].t), f3(m.koef[0].p), '', ''],
+      ...reg.koef.map(k => [`${esc(k.v.judul)} (${esc(k.v.peran)})`, f3(k.b), f3(k.se), f3(k.beta), f3(k.t), f3(k.p), f3(k.vif), f3(k.pG)])])
+      + `<p>R² = ${f3(m.r2)} · Adjusted R² = ${f3(m.adj)} · F(${m.k}, ${m.df}) = ${f3(m.F)}, Sig. = ${f3(m.p)} · Normalitas residual (Jarque-Bera) = ${f3(reg.jb)}, Sig. = ${f3(reg.pjb)}${reg.nrm.p != null ? ` · Normalitas residual (${namaN(reg.nrm)}), Sig. = ${f3(reg.nrm.p)}` : ''}</p>`
+      + tl(['Linearitas', 'F deviasi', 'Sig.', 'Kesimpulan'], reg.lini.map(l => [`${esc(l.v.judul)} dengan ${esc(reg.Y.judul)}`, f3(l.F), f3(l.p), l.linear == null ? 'tidak dapat diuji' : l.linear ? 'linear (syarat terpenuhi)' : '<span class="salah">tidak linear</span>']))
+      + (reg.gagal.length ? `<p class="salah">Uji asumsi regresi tidak terpenuhi: ${esc(reg.gagal.join('; '))}. Tabel regresi ini hanya informasi dan TIDAK dipakai untuk menyimpulkan pengaruh. Pakai hubungan Spearman pada tabel "Uji hubungan".</p>` : '<p class="benar">Semua uji asumsi regresi terpenuhi.</p>');
+    s += sec(`5. Regresi linear berganda: ${esc(reg.Y.judul)}`, r5);
+  }
+  // 6. Uji beda
+  if (bd) {
+    const h6 = bd.map(b => {
+      let t = `<h3>${esc(b.judul)} menurut ${esc(b.pembeda)}</h3>`; const buang = b.dibuang?.length ? `<p>Tidak diikutkan: ${esc(b.dibuang.join(', '))}.</p>` : '';
+      if (b.gagal) return t + `<p class="salah">Tidak dapat dihitung: ${esc(b.gagal)}.</p>` + buang;
+      t += tl(['Kelompok', 'n', 'Mean', 'SD', 'Median', 'Normalitas (Sig.)'], b.grup.map(g => [esc(g.nama), g.n, f2(g.mean), f2(g.sd), f2(g.med), g.nrm.p == null ? 'tidak dapat diuji' : `${f3(g.nrm.p)} ${g.nrm.normal ? '(normal)' : '(tidak normal)'}`]));
+      t += `<p>Homogenitas (Levene): ${b.lv ? `F = ${f3(b.lv.F)}, Sig. = ${f3(b.lv.p)} (${b.homogen ? 'homogen' : 'tidak homogen'})` : 'tidak dapat diuji'} · Saran: <b>${NAMA_UJI[b.saran]}</b></p>`;
+      t += tl(['Rumus', 'Hasil', 'Sig.', 'Kesimpulan'], Object.entries(b.uji).map(([k, x]) => { const dip = k === b.pakai, w = v => dip ? `<b>${v}</b>` : v; return [w(NAMA_UJI[k] + (dip ? ' (dipakai)' : '')), statUji(k, x), w(f3(x?.p)), dip && x?.p != null ? (x.p < 0.05 ? 'Ada perbedaan signifikan' : 'Tidak ada perbedaan signifikan') : '']; }));
+      if (b.pakai !== b.saran) t += '<p class="salah">Rumus yang dipakai berbeda dari saran uji syarat.</p>';
+      if (b.kecil) t += '<p class="salah">Ada kelompok berisi kurang dari 5 orang. Hasilnya lemah; jangan digeneralisasi.</p>';
+      if (b.grup.length > 2 && b.uji[b.pakai]?.p < 0.05) t += '<p>Uji ini hanya menyatakan ada kelompok yang berbeda, belum menunjukkan pasangan mana (perlu uji lanjut/post hoc).</p>';
+      return t + buang;
+    }).join('');
+    s += sec('6. Uji perbedaan antar kelompok', h6 || '<p>Tidak ada pasangan pembeda dan variabel yang bisa dihitung.</p>');
+  }
+  // 7. Kesimpulan keputusan
+  const L7 = [];
+  V.forEach((v, i) => L7.push(`Normalitas ${esc(v.judul)}: Sig. ${pk(nrm[i].p)} (${namaN(nrm[i])}) → ${nrm[i].normal == null ? 'tidak dapat diuji' : nrm[i].normal ? 'normal' : 'tidak normal'}.`));
+  if (hub) hub.forEach(h => { const x = h[h.pakai]; L7.push(`${esc(h.a.judul)} – ${esc(h.b.judul)}: ${NAMA_UJI[h.pakai]} r = ${fk(x?.r, 3)}, Sig. ${pk(x?.p)} → ${x?.p == null ? 'tidak dapat dihitung' : x.p < 0.05 ? `hubungan signifikan (${x.r > 0 ? 'positif' : 'negatif'})` : 'tidak signifikan'}.`); });
+  if (reg && !rg) { reg.koef.forEach(k => L7.push(`${esc(k.v.judul)} ${k.p < 0.05 ? '<b>berpengaruh signifikan</b>' : 'tidak berpengaruh signifikan'} terhadap ${esc(reg.Y.judul)} (p ${pk(k.p)}).`)); L7.push(`Secara simultan: F p ${pk(reg.m.p)}; R² = ${fk(reg.m.r2, 3)} (${fk(reg.m.r2 * 100, 1)}% variasi ${esc(reg.Y.judul)} dijelaskan model).`); }
+  if (rg) L7.push(`<span class="salah">Pengaruh tidak dapat disimpulkan dari regresi karena asumsi tidak terpenuhi (${esc(reg.gagal.join('; '))}). Simpulkan dari uji hubungan.</span>`);
+  s += `<div class="catatan"><b>Ringkasan keputusan</b><ul>${L7.map(x => `<li>${x}</li>`).join('')}</ul><small>Data kuesioner satu waktu menunjukkan hubungan atau pengaruh statistik, bukan bukti sebab-akibat.</small></div>`;
+  return s;
+}
+
+// ═══ Daftar & tampilan ═══
+async function muatDaftar() {
+  $('pesan').textContent = 'Memuat daftar...';
+  try {
+    const hasil = [];
+    for (let o = 0; ; o += 500) {
+      const r = await (await fetch(`${$('api').value.trim()}?table=${TABEL}&limit=500&offset=${o}`, { cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-Custom-Auth': AUTH } })).json();
+      if (!r.success) throw new Error(r.error || r.message || 'Gagal membaca tabel');
+      hasil.push(...r.data); if (r.data.length < 500) break;
+    }
+    daftar = hasil.sort((a, b) => b.id_x - a.id_x); $('pesan').textContent = `${daftar.length} penelitian.`; tampilDaftar();
+  } catch (e) { $('pesan').textContent = '✗ ' + e.message; $('pesan').style.color = '#dc2626'; }
+}
+const dasarKode = k => (String(k).match(/^(.+)-([A-HJ-NP-Z2-9]{4})$/) || [, k])[1];
+const nResp = r => { const n = J(r.x_10, {}).nUtama; if (n) return n + ' (data utama)'; const d = J(r.x_13, null); return Array.isArray(d) ? d.length : d?.resp?.length ?? '–'; };
+function tampilDaftar() {
+  const q = $('cari').value.trim().toLowerCase();
+  const b = daftar.filter(r => `${r.x_01} ${r.x_02}`.toLowerCase().includes(q)), ex_ = r => J(r.x_03, {}).sumber === 'excel';
+  $('isiDaftar').innerHTML = !b.length ? '<p>Belum ada penelitian.</p>' : '<div class="scroll"><table><tr><th>Judul</th><th>Kode analisa</th><th>Kode pasangan</th><th>Sumber data</th><th>Responden</th><th>Status</th></tr>'
+    + b.map(r => `<tr data-kode="${esc(r.x_01)}"><td>${esc(r.x_02 || '(tanpa judul)')}</td><td>${esc(r.x_01)}</td><td>${ex_(r) ? '–' : esc(dasarKode(r.x_01))}</td><td>${ex_(r) ? 'Excel' : r.x_13 ? 'Jawaban (mandiri)' : 'Jawaban (langsung)'}</td><td>${nResp(r)}</td><td>${esc(STATUS[r.x_08] || r.x_08 || '')}</td></tr>`).join('') + '</table></div>';
+}
+let tabAktif = 1;
+function pilihTab(n) {
+  tabAktif = n;
+  [1, 2, 3].forEach(i => { $('isi' + i).classList.toggle('hidden', i !== n); $('tabs').querySelector(`[data-t="${i}"]`).classList.toggle('on', i === n); });
+  tombolSps();
+}
+function buka(kode) {
+  const row = daftar.find(r => r.x_01 === kode);
+  $('cardDaftar').classList.add('hidden'); $('cardDetail').classList.remove('hidden');
+  window._kode = null; window._ctx = null; pilihTab(1);
+  let ctx;
+  try { ctx = siapkan(row); window._kode = kode; window._ctx = ctx; window._row = row; }
+  catch (e) { [1, 2, 3].forEach(i => $('isi' + i).innerHTML = `<p class="salah">✗ ${esc(e.message)}</p>`); return; }
+  [laporan1, laporan2, laporan3].forEach((f, i) => {
+    try { $('isi' + (i + 1)).innerHTML = f(ctx, row); }
+    catch (e) { console.error(e); $('isi' + (i + 1)).innerHTML = `<p class="salah">✗ Tab ${i + 1} gagal dibuat: ${esc(e.message)}</p>`; }
+  });
+  tombolSps();
+}
+
+// ═══ Syntax SPSS untuk tab 3: data penelitian + perintah sesuai keputusan tab 3 ═══
+function buatSps(ctx, row) {
+  const { bio, V, data } = ctx, n = data.length, tj = tujuanDari(ctx);
+  const reg = tj.pengaruh ? hitungReg(ctx, tj) : null, rg = !!(reg && reg.gagal.length);
+  const hub = tj.hubungan || rg ? hitungHub(ctx, tj, rg) : null, bd = tj.beda ? hitungBeda(ctx, tj) : [];
+  const kt = t => `'${String(t).replace(/[\r\n]+/g, ' ').slice(0, 120).replace(/'/g, "''")}'`;
+  const kom = t => `* ${String(t).replace(/[\r\n.]+/g, ' ')}.`;
+  const bg = (a, k = 10) => a.reduce((s, x, i) => s + (i ? (i % k ? ' ' : '\n  ') : '') + x, '');
+  const pakaiNama = new Set();
+  const aw = V.map((v, i) => { let p = String(v.peran).replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase(); if (!/^[A-Z]/.test(p) || pakaiNama.has(p)) p = 'V' + (i + 1); pakaiNama.add(p); return p; });
+  const pos = new Map(V.map((v, i) => [v, i])), tot = v => 'TOT_' + aw[pos.get(v)];
+  const item = (j, i) => `${aw[j]}_${i + 1}`;
+
+  // biodata
+  let nb = 0;
+  const B = bio.map(f => {
+    const nama = { jenis_kelamin: 'JK', usia: 'USIA', pendidikan: 'PEND' }[f.kunci] || 'B' + (++nb);
+    if (f.jenis === 'angka') return { f, nama, angka: true, kode: r => { const t = nilaiBio(f, r.bio); return t === '' || isNaN(+t) ? -99 : +t; } };
+    const dft = [...new Set(data.map(r => nilaiBio(f, r.bio) || 'Tidak diisi'))].sort((a, b) => a.localeCompare(b));
+    return { f, nama, angka: false, dft, kode: r => dft.indexOf(nilaiBio(f, r.bio) || 'Tidak diisi') + 1 };
+  });
+  // pengelompok uji beda (dihitung di sini, SPSS hanya membaca kodenya)
+  const G = [];
+  if (tj.beda) (tj.pembeda || []).forEach(id => { const g = kelompokBeda(id, ctx); if (g && g.label.length > 1) G.push({ id, nama: 'GRP' + (G.length + 1), ...g }); });
+
+  const nama = [...B.map(b => b.nama), ...V.flatMap((v, j) => v.teks.map((_, i) => item(j, i))), ...G.map(g => g.nama)];
+  const o = [kom(`${row.x_02 || '(tanpa judul)'} (kode ${row.x_01}) - syntax untuk tab 3 Hasil yang dipakai`),
+    kom('Berisi data penelitian saja (uji coba tidak dimasukkan) dan perintah SPSS untuk tiap tabel tab 3'),
+    kom('Cara pakai: File > Open > Syntax, lalu Run > All'),
+    'SET DECIMAL=DOT.', '', 'DATA LIST FREE /', '  ' + bg(nama) + '.', 'BEGIN DATA'];
+  data.forEach(r => o.push(bg([...B.map(b => b.kode(r)), ...V.flatMap(v => r.v[v.kode]), ...G.map((g, k) => { const i = data.indexOf(r); return g.idx[i] < 0 ? -99 : g.idx[i] + 1; })], 30)));
+  o.push('END DATA.', '');
+  const miss = [...B.filter(b => b.angka).map(b => b.nama), ...G.map(g => g.nama)];
+  if (miss.length) o.push(`MISSING VALUES ${miss.join(' ')} (-99).`);
+  o.push('VARIABLE LABELS', ...B.map(b => `  ${b.nama} ${kt(b.f.nama)}`), ...V.flatMap((v, j) => v.teks.map((t, i) => `  ${item(j, i)} ${kt((t || `Butir ${i + 1}`) + (v.rev.includes(i) ? ' [dibalik]' : ''))}`)), ...G.map(g => `  ${g.nama} ${kt('Kelompok: ' + g.judul)}`), '.');
+  B.filter(b => !b.angka).forEach(b => o.push(`VALUE LABELS ${b.nama}`, ...b.dft.map((t, i) => `  ${i + 1} ${kt(t)}`), '.'));
+  G.forEach(g => o.push(`VALUE LABELS ${g.nama}`, ...g.label.map((t, i) => `  ${i + 1} ${kt(t)}`), '.'));
+
+  // skor: balik butir R, total butir dipakai, rata-rata butir, kategori
+  o.push('', kom('Balik skor butir terbalik (R): skor baru = jumlah pilihan + 1 - skor lama'));
+  V.forEach((v, j) => { if (v.rev.length) o.push(`RECODE ${bg(v.rev.map(i => item(j, i)))} ${Array.from({ length: v.opsi }, (_, k) => `(${k + 1}=${v.opsi - k})`).join(' ')}.`); });
+  V.forEach((v, j) => {
+    const mn = v.pakai.length, lb = mn * (v.opsi - 1) / 3;
+    o.push(`COMPUTE TOT_${aw[j]} = SUM(${bg(v.pakai.map((i, k) => item(j, i) + (k < v.pakai.length - 1 ? ',' : '')))}).`,
+      `COMPUTE RB_${aw[j]} = TOT_${aw[j]} / ${mn}.`, `COMPUTE KAT_${aw[j]} = 2.`,
+      `IF (TOT_${aw[j]} < ${+(mn + lb).toFixed(9)}) KAT_${aw[j]} = 1.`, `IF (TOT_${aw[j]} > ${+(mn + 2 * lb).toFixed(9)}) KAT_${aw[j]} = 3.`,
+      `VALUE LABELS KAT_${aw[j]} 1 'Rendah' 2 'Sedang' 3 'Tinggi'.`);
+  });
+  o.push('EXECUTE.', '');
+
+  const T3 = V.map(tot), kat = B.filter(b => !b.angka).map(b => b.nama), ang = B.filter(b => b.angka).map(b => b.nama);
+  // 1-2. karakteristik dan deskriptif
+  o.push(kom('Tab 3 bagian 1 dan 2: karakteristik responden dan statistik deskriptif'), "ECHO 'Karakteristik responden dan statistik deskriptif'.");
+  if (kat.length) o.push(`FREQUENCIES VARIABLES=${kat.join(' ')}.`);
+  o.push(`DESCRIPTIVES VARIABLES=${[...T3, ...ang].join(' ')}.`, `DESCRIPTIVES VARIABLES=${V.map((v, j) => 'RB_' + aw[j]).join(' ')}.`, `FREQUENCIES VARIABLES=${V.map((v, j) => 'KAT_' + aw[j]).join(' ')}.`);
+  V.forEach((v, j) => o.push(`RELIABILITY /VARIABLES=${bg(v.pakai.map(i => item(j, i)))}`, `  /SCALE(${kt('Alpha ' + v.judul)}) ALL /MODEL=ALPHA.`));
+  // 3. normalitas
+  const nrm = V.map(v => uN(v.tot, tj.acuan));
+  o.push('', kom(`Tab 3 bagian 3: normalitas skor total. Aplikasi memakai satu uji saja (acuan ${tj.acuan}, n = ${n}): ` + V.map((v, j) => `${v.judul} ${namaN(nrm[j])}`).join('; ')),
+    "ECHO 'Uji normalitas skor total'.", `EXAMINE VARIABLES=${T3.join(' ')} /PLOT=NPPLOT /STATISTICS=DESCRIPTIVES.`);
+  // 4. hubungan
+  const pasang = hub ? hub.map(h => [h.a, h.b]) : [];
+  if (hub) {
+    o.push('', kom('Tab 3 bagian 4: uji hubungan. Rumus yang dipakai aplikasi per pasangan: ' + hub.map(h => `${h.a.judul}-${h.b.judul} ${NAMA_UJI[h.pakai]}`).join('; ')),
+      "ECHO 'Linearitas (lihat baris Deviation from Linearity), Pearson, Spearman, Kendall'.");
+    pasang.forEach(([a, b]) => o.push(`MEANS TABLES=${tot(b)} BY ${tot(a)} /STATISTICS=LINEARITY.`));
+    o.push(`CORRELATIONS /VARIABLES=${T3.join(' ')}.`, `NONPAR CORR /VARIABLES=${T3.join(' ')} /PRINT=BOTH.`);
+  } else if (tj.pengaruh !== false && V.length > 1) o.push('', kom('Tab 3 bagian 4: korelasi Pearson'), `CORRELATIONS /VARIABLES=${T3.join(' ')}.`);
+  // 5. regresi
+  if (reg) {
+    const X = reg.X.map(tot), y = tot(reg.Y);
+    o.push('', kom('Tab 3 bagian 5: regresi, Glejser, normalitas residual, linearitas. ' + (rg ? 'Asumsi gagal (' + reg.gagal.join('; ') + '), jadi regresi hanya informasi' : 'Semua asumsi terpenuhi')), "ECHO 'Regresi dan uji asumsi'.");
+    if (!hub) X.forEach(x => o.push(`MEANS TABLES=${y} BY ${x} /STATISTICS=LINEARITY.`));
+    o.push('REGRESSION', '  /STATISTICS COEFF OUTS R ANOVA COLLIN TOL', `  /DEPENDENT ${y}`, `  /METHOD=ENTER ${X.join(' ')}`, '  /SAVE RESID.',
+      'COMPUTE ABSRES = ABS(RES_1).', 'EXECUTE.', kom('Uji Glejser'), 'REGRESSION', '  /STATISTICS COEFF OUTS R ANOVA', '  /DEPENDENT ABSRES', `  /METHOD=ENTER ${X.join(' ')}.`,
+      kom('Normalitas residual'), 'EXAMINE VARIABLES=RES_1 /PLOT=NPPLOT /STATISTICS=DESCRIPTIVES.',
+      kom('Jarque-Bera tidak ada di menu SPSS: hitung manual dari Skewness dan Kurtosis residual atau lihat tab 2'));
+  }
+  // 6. uji beda
+  const adaBeda = G.filter(g => bd.some(b => !b.gagal && b.pembeda === g.judul));
+  if (adaBeda.length) o.push('', kom('Tab 3 bagian 6: uji perbedaan antar kelompok'));
+  adaBeda.forEach(g => {
+    const hs = bd.filter(b => !b.gagal && b.pembeda === g.judul), v = hs.map(b => tot(b.v)).join(' '), k = g.label.length;
+    o.push(kom(`Menurut ${g.judul}. Rumus yang dipakai aplikasi: ` + hs.map(b => `${b.judul} ${NAMA_UJI[b.pakai]}`).join('; ')),
+      `ECHO ${kt('Uji beda menurut ' + g.judul)}.`, `EXAMINE VARIABLES=${v} BY ${g.nama} /PLOT=NPPLOT /STATISTICS=DESCRIPTIVES.`);
+    if (k === 2) o.push(`T-TEST GROUPS=${g.nama}(1 2) /VARIABLES=${v}.`, `NPAR TESTS /M-W=${v} BY ${g.nama}(1 2).`);
+    else o.push(`ONEWAY ${v} BY ${g.nama} /STATISTICS DESCRIPTIVES HOMOGENEITY WELCH.`, `NPAR TESTS /K-W=${v} BY ${g.nama}(1 ${k}).`);
+  });
+  return '﻿' + o.join('\r\n') + '\r\n';
+}
+function unduhSps() {
+  if (!window._kode || !window._ctx) return;
+  const blob = new Blob([buatSps(window._ctx, window._row)], { type: 'text/plain;charset=utf-8' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `SPSS_tab3_${window._kode}.sps`; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+const tombolSps = () => $('bSps').classList.toggle('hidden', !(tabAktif === 3 && window._ctx));
+async function unduhPdf() {
+  if (!window._kode) return;
+  if (!window.html2pdf) return alert('Pustaka PDF gagal dimuat. Periksa koneksi internet.');
+  const el = document.createElement('div'); el.className = 'pdf'; el.innerHTML = $('isi' + tabAktif).innerHTML;
+  el.querySelectorAll('details').forEach(d => { const w = document.createElement('div'); const s = d.querySelector('summary'); const t = document.createElement('h3'); t.innerHTML = s.innerHTML; s.remove(); w.append(t, ...d.childNodes); d.replaceWith(w); });
+  await html2pdf().set({ margin: [10, 8], filename: `Pembanding_${window._kode}_tab${tabAktif}.pdf`, image: { type: 'jpeg', quality: .95 }, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', 'h3'] } }).from(el).save();
+}
+$('bMuat').onclick = muatDaftar; $('cari').oninput = tampilDaftar;
+$('isiDaftar').onclick = e => { const tr = e.target.closest('tr[data-kode]'); if (tr) buka(tr.dataset.kode); };
+$('bKembali').onclick = () => { $('cardDetail').classList.add('hidden'); $('cardDaftar').classList.remove('hidden'); };
+$('bBuka').onclick = () => { const d = [...$('isi' + tabAktif).querySelectorAll('details')], t = d.some(x => x.open); d.forEach(x => x.open = !t); };
+$('tabs').onclick = e => { const b = e.target.closest('button[data-t]'); if (b) pilihTab(+b.dataset.t); };
+$('bPdf').onclick = unduhPdf; $('bSps').onclick = unduhSps;
+muatDaftar();
+</script>
+</body>
+</html>
